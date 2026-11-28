@@ -42,7 +42,7 @@ class ContractTest {
         "selftest" to emptyList(),
         "audio.set" to listOf(F("micMute", K.BOOL), F("mic", K.STR)),
         "net.get" to emptyList(),
-        "net.set" to listOf(F("what", K.STR, true), F("on", K.BOOL, true), F("sub", K.INT), F("slot", K.INT), F("mode", K.STR)),
+        "net.set" to listOf(F("what", K.STR, true), F("on", K.BOOL, true), F("sub", K.INT), F("slot", K.INT), F("mode", K.STR), F("bypass", K.ARR)),
         "ussd.send" to listOf(F("code", K.STR, true), F("sub", K.INT)),
         "phone.find" to listOf(F("on", K.BOOL, true)),
         "ringer.set" to listOf(F("mode", K.STR, true)),
