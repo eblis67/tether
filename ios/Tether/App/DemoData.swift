@@ -105,7 +105,10 @@ extension AppModel {
         }
         net = NetState(data: true, hotspot: true, bt: false, vpn: true, share: true,
                        proxy: ShareProxyInfo(port: 8118, addrs: [.init(iface: "swlan0", ip: "10.123.181.251", kind: "hotspot",
-                                                                      pac: "http://10.123.181.251:8118/proxy.pac")]))
+                                                                      pac: "http://10.123.181.251:8118/proxy.pac",
+                                                                      tg: "tg://socks?server=10.123.181.251&port=8118",
+                                                                      qr: "http://10.123.181.251:8118/proxy.pac")],
+                                             bypass: ["bank.example"], telegram: "tg://socks?server=10.123.181.251&port=8118"))
         if args.contains("-TetherDemoPhoneTools") {
             ussdResult = UssdResult(ok: true, text: "Your balance is 12.40. Valid until 30 Dec.", err: nil)
         }

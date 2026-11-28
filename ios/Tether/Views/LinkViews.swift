@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage.CIFilterBuiltins
 import Perception
 import SwiftUI
 import TetherCore
@@ -465,6 +466,7 @@ struct VPNSection: View {
             NetToggle(title: "Share VPN", icon: "network.badge.shield.half.filled", what: "share", value: model.net?.share)
             if model.net?.share == true {
                 IPhoneProxySetup(proxy: model.net?.proxy)
+                ShareSetupDetails(proxy: model.net?.proxy)
             }
         } header: {
             Text("VPN")
@@ -511,6 +513,115 @@ struct IPhoneProxySetup: View {
             }
         } label: {
             Label("Use it on this iPhone", systemImage: "iphone")
+        }
+    }
+}
+
+/// A QR code rendered from a payload string (Core Image), black on white at any size.
+struct QRCodeImage: View {
+    let payload: String
+
+    var body: some View {
+        if let img = Self.image(payload) {
+            Image(uiImage: img).interpolation(.none).resizable().scaledToFit()
+        }
+    }
+
+    private static func image(_ payload: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(payload.utf8)
+        filter.correctionLevel = "M"
+        guard let out = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)) else { return nil }
+        guard let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+/// The guided Share VPN setup (docs/INTERNET-SHARING.md): the setup QR for a second device, the Telegram
+/// link, the auto-off state, and the split-tunnel bypass list the phone bakes into its PAC file.
+struct ShareSetupDetails: View {
+    @Environment(\.appModel) private var model
+    let proxy: ShareProxyInfo?
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    @ViewBuilder private var bodyContent: some View {
+        if let proxy, let payload = proxy.qrPayload {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Setup code for another device", systemImage: "qrcode")
+                    .font(.footnote.weight(.semibold))
+                QRCodeImage(payload: payload)
+                    .frame(width: 148, height: 148)
+                    .frame(maxWidth: .infinity)
+                Text("Another iPhone or iPad can scan this after joining the hotspot: it opens the proxy setup link.")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.footnote)
+        }
+        if let tg = proxy?.telegramLink, let url = URL(string: tg) {
+            HStack {
+                Label("Telegram", systemImage: "paperplane")
+                Spacer()
+                Link(String(localized: "Set up"), destination: url)
+                Button { UIPasteboard.general.string = tg; model.flash(String(localized: "Copied")) } label: {
+                    Image(systemName: "doc.on.doc")
+                }.buttonStyle(.borderless)
+            }
+            .font(.footnote)
+        }
+        if let off = proxy?.offIn {
+            Text(String(localized: "No device is linked: Share VPN turns itself off in \(off / 60 + 1) min."))
+                .font(.footnote).foregroundStyle(.secondary)
+        } else {
+            Text("If every device disconnects, Share VPN turns itself off after 10 minutes.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        BypassListEditor(proxy: proxy)
+    }
+}
+
+/// The split-tunnel bypass list: hosts that skip the proxy (banks, local sites). Stored on the Android
+/// phone and baked into its PAC file; every change here replaces the list wholesale.
+struct BypassListEditor: View {
+    @Environment(\.appModel) private var model
+    let proxy: ShareProxyInfo?
+    @State private var newHost = ""
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    @ViewBuilder private var bodyContent: some View {
+        let hosts = proxy?.bypass ?? []
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 8) {
+                if hosts.isEmpty {
+                    Text("No sites yet. Sites on this list open directly, without the VPN: banks and local sites usually work better that way.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(hosts, id: \.self) { h in
+                    HStack {
+                        Text(h).font(.callout.monospaced())
+                            .environment(\.layoutDirection, .leftToRight)
+                        Spacer()
+                        Button(role: .destructive) { model.setShareBypass(hosts.filter { $0 != h }) } label: {
+                            Image(systemName: "trash")
+                        }.buttonStyle(.borderless)
+                    }
+                }
+                HStack {
+                    TextField("example.com", text: $newHost)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .environment(\.layoutDirection, .leftToRight)
+                    Button(String(localized: "Add")) {
+                        if let h = ShareSetup.sanitizedBypass([newHost]).first, !hosts.contains(h) {
+                            model.setShareBypass(hosts + [h]); newHost = ""
+                        }
+                    }.buttonStyle(.borderless)
+                    .disabled(ShareSetup.sanitizedBypass([newHost]).isEmpty)
+                }
+            }
+            .font(.footnote)
+        } label: {
+            Label("Sites that bypass the VPN", systemImage: "arrow.triangle.branch")
         }
     }
 }

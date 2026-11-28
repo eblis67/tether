@@ -63,7 +63,12 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     val conn: Connection? get() = audio.target ?: targets().firstOrNull()
     val helper = HelperBridge(app)
     /** "Share VPN" proxy on the tethering interfaces (see ShareProxy). */
-    val share = ShareProxy(app).apply { sharing = app.prefs.getBoolean("share_vpn", false) }
+    val share = ShareProxy(app).apply {
+        sharing = app.prefs.getBoolean("share_vpn", false)
+        bypass = ProxyRequests.sanitizeBypass(
+            runCatching { JSONArray(app.prefs.getString("share_bypass", "[]")).let { a -> (0 until a.length()).map { a.optString(it) } } }
+                .getOrDefault(emptyList()))
+    }
     /**
      * Control panel state (protocol §5.4): this phone is the source of truth. Persisted across restarts,
      * every feature OFF until the owner switches it on here or from a client. Loaded after [share] because
@@ -80,6 +85,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         share.serviceEnabled = features.isOn(Feature.INTERNET)
         share.sharing = features.isOn(Feature.INTERNET) && app.prefs.getBoolean("share_vpn", false)
         share.refresh()
+        shareFailSafe(share.sharing)
         if (!features.isOn(Feature.FIND) && finder.active) finder.stop()
         if (announce) broadcast(Message(T.FEATURES_STATE, features.json()))
         bg { pushStatus() }
@@ -203,6 +209,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         helper.onDiag = { audio.onHelperDiag(it) }
         // Airplane mode switched on from a client before a restart: keep the fail-safe running.
         if (app.prefs.getBoolean("airplane_by_tether", false)) bg { airplaneFailSafe(true) }
+        // Share VPN left on across a restart: its auto-off countdown keeps running too.
+        if (share.sharing) bg { shareFailSafe(true) }
         // Call events go out from the Telecom callback itself, ahead of anything queued (ring latency).
         CallRegistry.addListener { info -> onCall(info) }
         app.sms.observe { s ->
@@ -460,6 +468,14 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 if (what == "share") {
                     app.prefs.edit().putBoolean("share_vpn", on).apply()
                     share.sharing = on
+                    // A share set may also carry the split-tunnel bypass list: it replaces the stored one.
+                    if (m.b.has("bypass")) {
+                        val raw = m.b.optJSONArray("bypass")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+                        val clean = ProxyRequests.sanitizeBypass(raw)
+                        share.bypass = clean
+                        app.prefs.edit().putString("share_bypass", JSONArray(clean).toString()).apply()
+                    }
+                    shareFailSafe(on)
                 }
                 val err = helper.ensureRunning()
                 // "dataSub" picks the SIM that carries mobile data; only a currently active SIM is accepted.
@@ -476,7 +492,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 if (what == "airplane") airplaneFailSafe(on)
                 share.refresh()
                 if (what != null) Log.i(TAG, "net.set $what=$on -> $state")
-                val body = (state ?: JSONObject().put("err", err ?: "helper did not answer")).put("share", share.sharing).put("proxy", share.json())
+                val proxy = share.json()
+                shareOffIn()?.let { proxy.put("offIn", it) }
+                val body = (state ?: JSONObject().put("err", err ?: "helper did not answer")).put("share", share.sharing).put("proxy", proxy)
                 c.send(Message(T.NET_STATE, body, re = m.id))
                 // Sharing changes show on the other client's switch at once.
                 if (what == "share" || what == "airplane") targets().filter { it !== c }.forEach { it.send(Message(T.NET_STATE, body)) }
@@ -683,6 +701,53 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             LinkLog.add("after airplane mode: $what back on")
         }
         return st
+    }
+
+    // ------------------------------------------------------------------ Share VPN auto-off
+
+    @Volatile private var shareCheck: java.util.concurrent.ScheduledFuture<*>? = null
+
+    /** How long Share VPN may stay on with no client linked before it switches itself off (iTell: ~10 min). */
+    private val shareAwayMs = 10 * 60_000L
+
+    /** Seconds until Share VPN auto-off, while sharing is on and no client is linked; null otherwise. */
+    fun shareOffIn(): Int? {
+        if (!share.sharing || targets().isNotEmpty()) return null
+        val left = shareAwayMs - (SystemClock.elapsedRealtime() - lastClientSeen)
+        return (left / 1000).toInt().coerceAtLeast(0)
+    }
+
+    /**
+     * Share VPN switched on and then every device goes away: after [shareAwayMs] with no client linked the
+     * phone switches sharing off by itself, like the airplane fail-safe above — a forgotten share switch must
+     * not proxy (and bill) forever. Any client linking holds the countdown off, so it only ever runs while
+     * nobody is there to use the sharing.
+     */
+    private fun shareFailSafe(on: Boolean) {
+        shareCheck?.cancel(false)
+        if (!on) return
+        LinkLog.add("share VPN on; auto-off armed (10 min with no client)")
+        shareCheck = work.scheduleWithFixedDelay({
+            if (!share.sharing) { shareCheck?.cancel(false); return@scheduleWithFixedDelay }
+            val offIn = shareOffIn()
+            if (offIn != null && offIn <= 0) {
+                LinkLog.add("no client for 10 min with share VPN on: switching it off (auto-off)")
+                app.prefs.edit().putBoolean("share_vpn", false).apply()
+                share.sharing = false
+                share.refresh()
+                refresh()
+                shareCheck?.cancel(false)
+            }
+        }, 15, 15, TimeUnit.SECONDS)
+    }
+
+    /** What a client's Share VPN switch does (also the adb test hook): state, pref and the auto-off together. */
+    fun setShare(on: Boolean) {
+        app.prefs.edit().putBoolean("share_vpn", on).apply()
+        share.sharing = on
+        share.refresh()
+        shareFailSafe(on)
+        refresh()
     }
 
     /** Last time any client link was up (for the airplane fail-safe). */

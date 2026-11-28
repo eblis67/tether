@@ -149,6 +149,9 @@
     <string name="unpair">Unpair</string>
     <string name="unpair_confirm">Unpair the Android phone? Its texts, contacts and calls are removed from this phone.</string>
     <string name="vpn_up">A VPN is up on the Android phone</string>
+    <string name="share_telegram">Telegram proxy</string>
+    <string name="share_bypass">Bypassing the proxy: %1$s</string>
+    <string name="share_off_in">Share VPN turns itself off in about %1$d min (no device linked)</string>
     <string name="waiting_for_phone">Waiting for the Android phone…</string>
     <string name="you">You</string>
     <string name="mic_denied">Microphone permission is off: the other side cannot hear you. Allow it in Settings › Apps › Permissions › Microphone.</string>

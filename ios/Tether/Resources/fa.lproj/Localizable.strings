@@ -161,6 +161,13 @@
 "Once is enough: with Share VPN on, apps on this iPhone use the phone's VPN over the hotspot; with it off they go direct. If the hotspot address ever changes, update the URL." = "یک بار کافی است: با «اشتراک VPN» روشن، برنامه‌های این آیفون روی هات‌اسپات از VPN گوشی استفاده می‌کنند و با خاموش بودنش مستقیم وصل می‌شوند. اگر نشانی هات‌اسپات عوض شد، نشانی را به‌روز کنید.";
 "Turn on the Wi-Fi hotspot to see the address to use." = "هات‌اسپات Wi-Fi را روشن کنید تا نشانی نمایش داده شود.";
 "Copied" = "کپی شد";
+"Setup code for another device" = "کد راه‌اندازی برای دستگاه دیگر";
+"Telegram" = "تلگرام";
+"Another iPhone or iPad can scan this after joining the hotspot: it opens the proxy setup link." = "یک آیفون یا آیپد دیگر بعد از وصل شدن به هات‌اسپات می‌تواند این کد را اسکن کند: پیوند راه‌اندازی پراکسی باز می‌شود.";
+"No device is linked: Share VPN turns itself off in %lld min." = "هیچ دستگاهی وصل نیست: اشتراک VPN %lld دقیقه دیگر خودش خاموش می‌شود.";
+"If every device disconnects, Share VPN turns itself off after 10 minutes." = "اگر همهٔ دستگاه‌ها قطع شوند، اشتراک VPN بعد از ۱۰ دقیقه خودش خاموش می‌شود.";
+"Sites that bypass the VPN" = "سایت‌هایی که از VPN رد نمی‌شوند";
+"No sites yet. Sites on this list open directly, without the VPN: banks and local sites usually work better that way." = "هنوز سایتی نیست. سایت‌های این فهرست مستقیم و بدون VPN باز می‌شوند: بانک‌ها و سایت‌های داخلی معمولاً این‌طوری بهتر کار می‌کنند.";
 
 /* Round 5 */
 "Link log" = "گزارش اتصال";

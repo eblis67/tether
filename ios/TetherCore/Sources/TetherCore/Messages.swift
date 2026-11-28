@@ -409,10 +409,24 @@ public struct NetState: Codable, Equatable, Sendable {
 public struct ShareProxyInfo: Codable, Equatable, Sendable {
     public struct Addr: Codable, Equatable, Sendable, Hashable {
         public var iface: String; public var ip: String; public var kind: String; public var pac: String
-        public init(iface: String, ip: String, kind: String, pac: String) { self.iface = iface; self.ip = ip; self.kind = kind; self.pac = pac }
+        /// Telegram's SOCKS5 deep link for this address (nil from older Android builds).
+        public var tg: String?
+        /// The payload a QR code for the setup encodes: this address's PAC URL (nil from older builds).
+        public var qr: String?
+        public init(iface: String, ip: String, kind: String, pac: String, tg: String? = nil, qr: String? = nil) {
+            self.iface = iface; self.ip = ip; self.kind = kind; self.pac = pac; self.tg = tg; self.qr = qr
+        }
     }
     public var port: Int; public var addrs: [Addr]
-    public init(port: Int, addrs: [Addr]) { self.port = port; self.addrs = addrs }
+    /// Split-tunnel bypass list stored on the phone: these hosts go DIRECT in the PAC file (nil from older builds).
+    public var bypass: [String]?
+    /// The preferred address's Telegram deep link (nil from older builds, or when there is no address).
+    public var telegram: String?
+    /// Seconds until Share VPN turns itself off; present only while no client is linked (nil otherwise).
+    public var offIn: Int?
+    public init(port: Int, addrs: [Addr], bypass: [String]? = nil, telegram: String? = nil, offIn: Int? = nil) {
+        self.port = port; self.addrs = addrs; self.bypass = bypass; self.telegram = telegram; self.offIn = offIn
+    }
 
     /// The phone's address on a network this device is on (same IPv4 /24 as one of `local`), if any.
     public func reachable(from local: [String]) -> Addr? {
@@ -427,8 +441,10 @@ public struct NetSet: Codable, Equatable, Sendable {
     public var what: String; public var on: Bool; public var sub: Int?
     /// For `what` = "rat": SIM slot and generation ("5G", "4G", "3G", "2G").
     public var slot: Int?; public var mode: String?
-    public init(what: String, on: Bool, sub: Int? = nil, slot: Int? = nil, mode: String? = nil) {
-        self.what = what; self.on = on; self.sub = sub; self.slot = slot; self.mode = mode
+    /// For `what` = "share": when present, replaces the bypass list stored on the phone.
+    public var bypass: [String]?
+    public init(what: String, on: Bool, sub: Int? = nil, slot: Int? = nil, mode: String? = nil, bypass: [String]? = nil) {
+        self.what = what; self.on = on; self.sub = sub; self.slot = slot; self.mode = mode; self.bypass = bypass
     }
 }
 /// Carrier (USSD) codes: `ussd.send` → `ussd.result`. Codes are `*` or `#`, then digits / `*` / `#`, ending in `#`, at most 32 characters.

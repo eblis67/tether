@@ -21,6 +21,15 @@
     <string name="feature_ussd">Carrier codes (USSD)</string>
     <string name="feature_find">Find my phone</string>
     <string name="feature_ringer">Ringer mode</string>
+    <string name="section_share">Share VPN</string>
+    <string name="share_off">Share VPN is off. Turn it on from the iPhone or the other phone (Link tab) to let them use this phone\'s VPN.</string>
+    <string name="share_on_no_addr">Share VPN is on. Turn on the Wi-Fi hotspot (or Bluetooth / USB tethering) to get the setup code.</string>
+    <string name="share_qr_hint">On the iPhone: join this phone\'s hotspot, then scan this code with the Camera and open the link. In Settings › Wi-Fi tap ⓘ next to the hotspot › Configure Proxy › Automatic, and paste the link there.</string>
+    <string name="share_pac_label">Proxy setup link (PAC)</string>
+    <string name="share_telegram_label">Telegram proxy link</string>
+    <string name="share_bypass_n">%1$d site(s) bypass the proxy (set on the iPhone, Link tab).</string>
+    <string name="share_autooff_in">No device is linked: Share VPN turns itself off in about %1$d min.</string>
+    <string name="share_autooff_note">Share VPN turns itself off after 10 minutes with no device linked.</string>
     <string name="section_setup">Setup</string>
     <string name="section_audio">Call audio</string>
     <string name="state_connected">Connected</string>

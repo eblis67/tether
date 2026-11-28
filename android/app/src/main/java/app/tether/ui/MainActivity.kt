@@ -42,6 +42,7 @@ import app.tether.report.ReportUi
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var app: TetherApp
@@ -89,8 +90,15 @@ class MainActivity : Activity() {
         render()
     }
 
+    private var tickCount = 0
+
     private fun tick() {
-        main.postDelayed({ if (qrUntil > 0) render(); tick() }, 1000)
+        main.postDelayed({
+            tickCount++
+            // While Share VPN is on, re-render every ~15 s so its auto-off countdown stays honest.
+            if (qrUntil > 0 || (app.hub.share.sharing && tickCount % 15 == 0)) render()
+            tick()
+        }, 1000)
     }
 
     private fun missingPerms() = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
@@ -172,6 +180,9 @@ class MainActivity : Activity() {
                 setOnCheckedChangeListener { _, on -> Thread { app.hub.setFeature(id, on) }.start() }
             })
         }
+
+        // Share VPN setup card: part of internet sharing — not shown at all while that feature is off.
+        if (app.hub.features.isOn(Feature.INTERNET)) renderShare()
 
         // Setup
         val setup = card(getString(R.string.section_setup))
@@ -439,6 +450,47 @@ class MainActivity : Activity() {
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    /**
+     * Share VPN setup (`ShareProxy`): while sharing is on, this card is the surface iTell shows as a QR code —
+     * the iPhone joins the hotspot and scans it. Everything shown is the same state clients get in `net.state`
+     * (`Hub.share.json()`), read straight from the hub.
+     */
+    private fun renderShare() {
+        val share = card(getString(R.string.section_share))
+        val hub = app.hub
+        if (!hub.share.sharing) {
+            share.addView(label(getString(R.string.share_off), R.color.muted, 13f))
+            return
+        }
+        val proxy = hub.share.json()
+        val addrs = proxy.optJSONArray("addrs")
+        var addr: JSONObject? = null
+        if (addrs != null) for (i in 0 until addrs.length()) {
+            val a = addrs.getJSONObject(i)
+            if (addr == null) addr = a
+            if (a.optString("kind") == "hotspot") { addr = a; break }
+        }
+        val chosen = addr
+        if (chosen == null) {
+            share.addView(label(getString(R.string.share_on_no_addr), R.color.muted, 13f))
+        } else {
+            share.addView(label(getString(R.string.share_qr_hint), R.color.text, 13f))
+            share.addView(ImageView(this).apply {
+                setImageBitmap(qrImage(chosen.optString("qr"))); adjustViewBounds = true
+                layoutParams = LinearLayout.LayoutParams(dp(260), dp(260)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) }
+            })
+            share.addView(label(getString(R.string.share_pac_label), R.color.muted, 13f))
+            share.addView(label(chosen.optString("pac"), R.color.text, 13f).apply { setTextIsSelectable(true) })
+            share.addView(label(getString(R.string.share_telegram_label), R.color.muted, 13f))
+            share.addView(label(chosen.optString("tg"), R.color.text, 13f).apply { setTextIsSelectable(true) })
+        }
+        val bypassN = proxy.optJSONArray("bypass")?.length() ?: 0
+        if (bypassN > 0) share.addView(label(getString(R.string.share_bypass_n, bypassN), R.color.muted, 13f))
+        val offIn = hub.shareOffIn()
+        share.addView(label(if (offIn != null) getString(R.string.share_autooff_in, (offIn + 59) / 60)
+            else getString(R.string.share_autooff_note), R.color.muted, 13f))
+    }
+
     private fun showQr() {
         qrLegacy = false
         drawQr(app.keys.openPairing())
@@ -449,11 +501,16 @@ class MainActivity : Activity() {
     /** The QR code holds the `tether://pair?c=…` link (the iPhone's Camera opens it in Cellular), or for Cellular 1.1
      *  the `tether1:` form of the same code. */
     private fun drawQr(code: PairingCode) {
+        qrBitmap = qrImage(if (qrLegacy) code.encode() else code.link())
+    }
+
+    /** A QR code bitmap for any payload (pairing link, Share VPN setup link). */
+    private fun qrImage(payload: String): Bitmap {
         val size = 720
-        val m = QRCodeWriter().encode(if (qrLegacy) code.encode() else code.link(), BarcodeFormat.QR_CODE, size, size,
+        val m = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, size, size,
             mapOf(EncodeHintType.MARGIN to 1))
         val px = IntArray(size * size) { if (m[it % size, it / size]) Color.BLACK else Color.WHITE }   // theme: ok, a QR code must be black on white
-        qrBitmap = Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
     }
 
     // ------------------------------------------------------------------ tiny view helpers

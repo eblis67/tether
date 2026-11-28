@@ -287,15 +287,23 @@ conversation also unmutes its thread id.
 
 ### 5.3 Network switches, airplane mode, network mode, Share VPN
 
-`net.set {what, on, sub?, slot?, mode?}`, `what` ∈ `data`, `hotspot`, `bt`, `dataSub` (with `sub`), `airplane`,
+`net.set {what, on, sub?, slot?, mode?, bypass?}`, `what` ∈ `data`, `hotspot`, `bt`, `dataSub` (with `sub`), `airplane`,
 `rat` (with `slot` 0/1 and `mode` "5G" | "4G" | "3G" | "2G": every technology up to that one, like the phone's
-"auto connect" modes), `share`.
+"auto connect" modes), `share`. With `share`, an optional `bypass` array of host names replaces the split-tunnel
+bypass list stored on the Android phone (sanitized there: bare host names, at most 64); absent leaves it unchanged.
 `net.state`: `{data, hotspot, bt, dataSub, vpn, airplane, rat:[{slot, mode}], share, proxy: {port, addrs:[{iface,
-ip, kind: "hotspot"|"bt"|"usb", pac}]}, err?}`. `vpn` is read-only (a VPN is up on the Android phone; it is switched in the
+ip, kind: "hotspot"|"bt"|"usb", pac, tg, qr}], bypass, telegram, offIn?}, err?}`. `vpn` is read-only (a VPN is up on the Android phone; it is switched in the
 VPN app). A `net.state` caused by `share` or `airplane` is also sent to the other clients (without `re`).
 
 Airplane mode keeps Bluetooth on. If no client has been linked for 90 s while airplane mode (switched on from a
 client) is on, the Android phone switches it off by itself; the hotspot / Bluetooth tethering that were on before come back.
+
+Share VPN turns itself off the same way: if no client has been linked for 10 minutes while sharing is on, the
+Android phone switches sharing off; `offIn` in `net.state` is the seconds left, present only while that countdown
+is running. Each address also carries `tg`, a `tg://socks?server=<ip>&port=<port>` deep link that points Telegram
+at the proxy (SOCKS5), and `qr`, the payload a QR code for the setup encodes (the address's PAC URL); `telegram`
+at the proxy level is the preferred address's `tg` link. Hosts in `bypass` (and their subdomains) go DIRECT in
+the PAC file, on top of the built-in plain-hostname and private-range rules.
 
 The proxy at `ip:port` speaks HTTP (absolute-form requests), HTTPS via `CONNECT`, SOCKS5 (no auth, CONNECT) and
 serves `GET /proxy.pac`.

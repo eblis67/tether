@@ -919,6 +919,15 @@ class MainActivity : Activity() {
                     sw.addView(label("${ad.optString("kind")}: ${ad.optString("ip")}:${net.optJSONObject("proxy")?.optInt("port")}  ·  ${ad.optString("pac")}", R.color.muted, 12f).apply { setTextIsSelectable(true) })
                 }
             }
+            if (net?.optBoolean("share") == true) net.optJSONObject("proxy")?.let { p ->
+                p.optString("telegram").takeIf { it.isNotEmpty() }?.let { tg ->
+                    sw.addView(label("${getString(R.string.share_telegram)}: $tg", R.color.muted, 12f).apply { setTextIsSelectable(true) })
+                }
+                p.optJSONArray("bypass")?.takeIf { it.length() > 0 }?.let { b ->
+                    sw.addView(label(getString(R.string.share_bypass, (0 until b.length()).joinToString(", ") { b.optString(it) }), R.color.muted, 12f).apply { setTextIsSelectable(true) })
+                }
+                if (p.has("offIn")) sw.addView(label(getString(R.string.share_off_in, p.optInt("offIn") / 60 + 1), R.color.muted, 12f))
+            }
             val sims = s.sims
             if (sims.size > 1) {
                 val dataSub = net?.optInt("dataSub", -1) ?: -1

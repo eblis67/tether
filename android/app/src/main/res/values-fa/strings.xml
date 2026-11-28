@@ -21,6 +21,15 @@
     <string name="feature_ussd">کدهای اپراتور (USSD)</string>
     <string name="feature_find">پیدا کردن گوشی</string>
     <string name="feature_ringer">حالت زنگ</string>
+    <string name="section_share">اشتراک VPN</string>
+    <string name="share_off">اشتراک VPN خاموش است. از آیفون یا گوشی دیگر (زبانه Link) روشنش کنید تا از VPN این گوشی استفاده کنند.</string>
+    <string name="share_on_no_addr">اشتراک VPN روشن است. برای گرفتن کد راه‌اندازی، هات‌اسپات Wi-Fi (یا اشتراک بلوتوث / USB) را روشن کنید.</string>
+    <string name="share_qr_hint">در آیفون: به هات‌اسپات این گوشی وصل شوید، بعد این کد را با دوربین اسکن کنید و پیوند را باز کنید. در تنظیمات › Wi-Fi روی ⓘ کنار هات‌اسپات بزنید › پیکربندی پروکسی › خودکار، و پیوند را آنجا بچسبانید.</string>
+    <string name="share_pac_label">پیوند راه‌اندازی پروکسی (PAC)</string>
+    <string name="share_telegram_label">پیوند پروکسی تلگرام</string>
+    <string name="share_bypass_n">‏%1$d سایت از پروکسی رد نمی‌شوند (از آیفون، زبانه Link، تنظیم می‌شود).</string>
+    <string name="share_autooff_in">هیچ دستگاهی وصل نیست: اشتراک VPN حدود %1$d دقیقه دیگر خودش خاموش می‌شود.</string>
+    <string name="share_autooff_note">اشتراک VPN اگر ۱۰ دقیقه هیچ دستگاهی وصل نباشد، خودش خاموش می‌شود.</string>
     <string name="section_setup">راه‌اندازی</string>
     <string name="section_audio">صدای تماس</string>
     <string name="state_connected">وصل</string>

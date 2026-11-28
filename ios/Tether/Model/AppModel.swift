@@ -579,6 +579,21 @@ final class AppModel {
         }
     }
 
+    /// Replaces the Share VPN bypass list on the Android phone (hosts that skip the proxy; §5.3).
+    /// The list rides on a `share` set with the switch's current state, so the switch itself does not move.
+    func setShareBypass(_ hosts: [String]) {
+        guard linkState.isConnected else { return }
+        netPending = "share"
+        net?.err = nil
+        link.send(MsgType.netSet, NetSet(what: "share", on: net?.share ?? true, bypass: ShareSetup.sanitizedBypass(hosts)), expectReply: true)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(35))
+            guard let self, self.netPending == "share" else { return }
+            self.netPending = nil
+            self.net?.err = String(localized: "The Android phone did not answer.")
+        }
+    }
+
     /// Carrier code (balance etc.) on a SIM of the Android phone; the answer arrives as `ussd.result` (up to 30 s).
     func sendUssd(_ code: String, sub: Int?) {
         let code = code.trimmingCharacters(in: .whitespaces)
