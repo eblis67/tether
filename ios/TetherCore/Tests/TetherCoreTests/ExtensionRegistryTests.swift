@@ -145,6 +145,35 @@ final class ExtensionRegistryTests: XCTestCase {
         XCTAssertNil(p.host?.session)
     }
 
+    func testSetEnabledSwitchesAnExtensionOffAndBackOn() {
+        let p = registered()
+        reg.peerCaps(["x.org.example.probe/1"])
+        XCTAssertEqual(reg.version(of: p), 1)
+        route(env(p.id, id: 7))
+        XCTAssertEqual(p.got.count, 1)
+
+        reg.setEnabled(p.id, false)
+        XCTAssertFalse(reg.isEnabled(p.id))
+        XCTAssertTrue(reg.caps.isEmpty)
+        XCTAssertNil(reg.version(of: p))
+        XCTAssertEqual(p.links, [true, false])
+        XCTAssertTrue(p.stopped)
+        route(env(p.id, id: 8))
+        XCTAssertEqual(p.got.count, 1)
+
+        reg.setEnabled(p.id, true)
+        XCTAssertTrue(reg.isEnabled(p.id))
+        XCTAssertEqual(reg.caps, ["x.org.example.probe/1"])
+        XCTAssertEqual(reg.version(of: p), 1)
+        XCTAssertEqual(p.links, [true, false, true])
+        route(env(p.id, id: 9))
+        XCTAssertEqual(p.got.count, 2)
+
+        reg.setEnabled(p.id, true)
+        XCTAssertEqual(p.links.count, 3)
+        reg.setEnabled("x.org.example.absent", false)
+    }
+
     func testCapsAreCappedAndMalformedOnesIgnored() {
         XCTAssertEqual(ExtensionRegistry.parseCaps((1...100).map { "x.org.example.e\($0)/1" }).count, Ext.maxCaps)
         XCTAssertNil(ExtensionRegistry.parseCap("x.org.example/0"))

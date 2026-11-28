@@ -20,7 +20,7 @@ public enum Feature {
     /// Every switch the panel knows, in panel order.
     public static let all = [internet, ussd, find, ringer, files, liveActivity, demo]
     /// The switches whose feature exists in this build; the panels show only these.
-    public static let available: Set<String> = [internet, ussd, find, ringer]
+    public static let available: Set<String> = [internet, ussd, find, ringer, files]
 }
 
 /// One side's copy of the panel state: a value per feature id (absent = off) plus a revision that grows

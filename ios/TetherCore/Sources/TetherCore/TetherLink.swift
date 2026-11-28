@@ -58,6 +58,9 @@ public final class TetherLink: NSObject {
     /// When bytes last arrived from the Android phone (a wake checks that the session still answers).
     private var lastReceivedAt = Date.distantPast
     private var keys: SessionKeys?
+    /// The handshake transcript hash of the live session (§3): extensions derive one-time keys from it
+    /// (`x.tether.files`, §7.10) without ever seeing the session's traffic keys.
+    public var transcriptHash: Data? { keys?.transcriptHash }
     /// Request ids, taken from any thread without waiting for the link queue (`send` is called from the main thread,
     /// and a `queue.sync` there waited behind whatever the link queue was doing, e.g. a big sync page).
     private let ids = RequestIds()

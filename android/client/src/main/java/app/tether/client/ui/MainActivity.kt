@@ -879,6 +879,7 @@ class MainActivity : Activity() {
                         Feature.INTERNET -> R.string.feature_internet
                         Feature.USSD -> R.string.feature_ussd
                         Feature.FIND -> R.string.feature_find
+                        Feature.FILES -> R.string.feature_files
                         else -> R.string.feature_ringer
                     })
                     textSize = 16f; setTextColor(col(R.color.text)); isChecked = s.features.isOn(id)
@@ -889,6 +890,9 @@ class MainActivity : Activity() {
             panel.addView(label(getString(R.string.panel_note), R.color.muted, 12f))
             box.addView(panel)
         }
+
+        // File transfer card: not shown at all while the feature is off in the control panel.
+        if (app.identity.isPaired && s.features.isOn(Feature.FILES)) renderFiles(box)
 
         // Switches
         if (connected) {
@@ -1038,8 +1042,96 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /**
+     * File transfer (`x.tether.files`): pick and send, answer an incoming offer, watch progress, see what
+     * arrived. All state lives in [app.tether.client.ext.FilesFeature]; this only draws it and starts the picker.
+     */
+    private fun renderFiles(box: LinearLayout) {
+        val f = app.filesFeature
+        val files = card()
+        files.addView(label(getString(R.string.section_files).uppercase(), R.color.accent, 12f, bold = true))
+        val session = f.session()
+        when {
+            f.pending != null -> {
+                val p = f.pending!!
+                files.addView(label(getString(R.string.files_offer_from, p.peer), R.color.text, 16f))
+                for (e in p.entries.take(6)) files.addView(label("${e.name} · ${fmtSize(e.size)}", R.color.muted, 13f))
+                if (p.entries.size > 6) files.addView(label(getString(R.string.files_and_more, p.entries.size - 6), R.color.muted, 13f))
+                files.addView(row(
+                    button(getString(R.string.files_accept)) { f.acceptPending() },
+                    button(getString(R.string.files_decline), Look.TONAL) { f.declinePending() },
+                ))
+            }
+            f.active != null -> {
+                val a = f.active!!
+                files.addView(label(getString(if (a.sending) R.string.files_sending else R.string.files_receiving, a.names.firstOrNull() ?: ""),
+                    R.color.text, 16f))
+                val pct = if (a.total > 0) (a.done * 100 / a.total).toInt() else 0
+                files.addView(label(getString(R.string.files_progress, fmtSize(a.done), fmtSize(a.total), pct), R.color.muted, 13f))
+                files.addView(button(getString(R.string.files_cancel), Look.TONAL) { f.cancelActive() })
+            }
+            session == null -> files.addView(label(
+                getString(if (app.link.isConnected) R.string.files_not_supported else R.string.files_need_link), R.color.muted, 13f))
+            else -> {
+                files.addView(button(getString(R.string.files_send)) { pickFiles() })
+                files.addView(label(getString(R.string.files_same_wifi), R.color.muted, 13f))
+            }
+        }
+        f.note?.let { n ->
+            files.addView(label(when (n) {
+                app.tether.client.ext.FilesFeature.Note.SENT -> getString(R.string.files_note_sent)
+                app.tether.client.ext.FilesFeature.Note.RECEIVED -> getString(R.string.files_note_received)
+                app.tether.client.ext.FilesFeature.Note.DECLINED -> getString(R.string.files_note_declined)
+                app.tether.client.ext.FilesFeature.Note.CANCELLED -> getString(R.string.files_note_cancelled)
+                app.tether.client.ext.FilesFeature.Note.NO_NETWORK -> getString(R.string.files_no_network)
+                app.tether.client.ext.FilesFeature.Note.ERROR -> getString(R.string.files_note_error) +
+                    (f.noteDetail?.let { " ($it)" } ?: "")
+            }, if (n == app.tether.client.ext.FilesFeature.Note.ERROR) R.color.warn else R.color.muted, 13f))
+        }
+        val received = f.receivedFiles()
+        if (received.isNotEmpty() && f.pending == null) {
+            files.addView(label(getString(R.string.files_received_title), R.color.text, 16f))
+            for (file in received.take(5)) files.addView(label("${file.name} · ${fmtSize(file.length())}", R.color.muted, 13f))
+        }
+        box.addView(files)
+    }
+
+    private fun pickFiles() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        startActivityForResult(intent, REQ_PICK_FILES)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK_FILES || resultCode != RESULT_OK || data == null) return
+        val uris = ArrayList<android.net.Uri>()
+        data.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add) }
+        if (uris.isEmpty()) data.data?.let(uris::add)
+        if (uris.isEmpty()) return
+        for (uri in uris) runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        android.widget.Toast.makeText(this, R.string.files_preparing, android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            val picked = app.tether.client.ext.digestPicked(contentResolver, uris)
+            app.main.post {
+                if (picked.isEmpty() || !app.filesFeature.sendPicked(picked))
+                    android.widget.Toast.makeText(this, R.string.files_note_error, android.widget.Toast.LENGTH_SHORT).show()
+                render()
+            }
+        }.start()
+    }
+
+    private fun fmtSize(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
+        bytes < 1024 * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024))
+        else -> "%.2f GB".format(bytes / (1024.0 * 1024 * 1024))
+    }
+
     companion object {
         private const val SELECTION_TAG = "selection"
+        const val REQ_PICK_FILES = 7
         const val EXTRA_TAB = "tab"; const val EXTRA_NUMBER = "number"
         const val TAB_RECENTS = 0; const val TAB_CONTACTS = 1; const val TAB_KEYPAD = 2; const val TAB_MESSAGES = 3; const val TAB_LINK = 4
         private val TAB_NAMES = listOf(R.string.tab_recents, R.string.tab_contacts, R.string.tab_keypad, R.string.tab_messages, R.string.tab_link)

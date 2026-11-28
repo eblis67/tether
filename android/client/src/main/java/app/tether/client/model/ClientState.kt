@@ -72,6 +72,9 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
     /** Control panel state (protocol §5.4): this client's copy; the Android phone is the source of truth. */
     var features = FeatureSettings(); private set
 
+    /** The app's hook for panel changes (extension gating follows the switches, §5.4). */
+    var onFeaturesChanged: (() -> Unit)? = null
+
     /** A switch flipped here: kept locally at once and sent whole; while the link is down it is re-sent
      *  when the phone's older state arrives (see the FEATURES_STATE case), so the flip still lands. */
     fun setFeature(id: String, on: Boolean) {
@@ -79,6 +82,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         features = features.with(id, on)
         if (link.isConnected) link.send(T.FEATURES_SET, features.json(id))
         persist()
+        onFeaturesChanged?.invoke()
     }
     var smsSyncedUpTo: Long? = null; private set
     var outbox: List<OutboxItem> = emptyList(); private set
@@ -467,7 +471,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
             T.FEATURES_STATE -> {
                 val incoming = FeatureSettings.of(b)
                 val merged = features.adopt(incoming)
-                if (merged != features) { features = merged; persist() }
+                if (merged != features) { features = merged; persist(); onFeaturesChanged?.invoke() }
                 // Ours is newer (a switch flipped while the link was down): send it so the phone adopts it.
                 else if (incoming.rev < features.rev && link.isConnected) link.send(T.FEATURES_SET, features.json())
             }
@@ -620,6 +624,7 @@ class ClientState(private val link: LinkPort, private val fx: Effects) {
         readUpTo.clear(); starred.clear(); drafts.clear(); threadSim.clear(); status = null; lists = BlockLists(); features = FeatureSettings(); smsSyncedUpTo = null
         outbox = emptyList(); recentsSeenUpTo = null; net = null; pendingRead.clear(); pendingSms.clear(); smsIndex.clear()
         rebuildIndex(); persist()
+        onFeaturesChanged?.invoke()
     }
 
     private fun resetPendingIds() {

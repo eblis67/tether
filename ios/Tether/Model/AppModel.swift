@@ -68,6 +68,15 @@ final class AppModel {
     @PerceptionIgnored let echo = EchoExtension()
     /// The last result of the Debug developer row's echo test (Link tab).
     var extensionLine: String?
+    /// File transfer (x.tether.files): the extension, its feature and the UI state (Link tab).
+    @PerceptionIgnored var filesExt: FilesExtension?
+    @PerceptionIgnored var filesFeature: FilesFeature?
+    var filesIncoming: FilesIncomingOffer?
+    var filesPhase: FilesPhase?
+    var filesNote: String?
+    var filesReceivedNames: [String] = []
+    /// The Android phone speaks `x.tether.files` and an extension session is up (an older build has none).
+    var filesSupported: Bool { filesExt.flatMap { extensions.session(for: $0) } != nil }
     @PerceptionIgnored lazy var calls = CallController(model: self)
     @PerceptionIgnored lazy var audio = CallAudio(model: self, link: link)
 
@@ -112,6 +121,7 @@ final class AppModel {
         guard features.isOn(id) != on else { return }
         features = features.with(id, on)
         saveFeatures()
+        applyFeatures()
         if linkState.isConnected {
             var b = features.body; b.id = id
             link.send(MsgType.featuresSet, b)
@@ -174,13 +184,38 @@ final class AppModel {
 
     /// Add your extension here (one line), see docs/EXTENDING.md.
     private func registerExtensions() {
-        for e in [echo] as [TetherExtension] {
+        // File transfer derives its one-time keys from the live session's transcript hash (§7.10).
+        let files = FilesExtension(keyMaterial: { [weak self] in self?.link.transcriptHash })
+        filesExt = files
+        let feature = FilesFeature(model: self)
+        filesFeature = feature
+        feature.wire(files)
+        for e in [echo, files] as [TetherExtension] {
             do { try extensions.register(e) } catch { NSLog("[ext] not registered: %@", "\(error)") }
         }
         // An extension switched off after repeated failures: the Android phone learns it with a new sync.
         extensions.onCapsChanged = { [weak self] in self?.requestSync() }
         extensions.start()
+        applyFeatures()
     }
+
+    /// The control panel's effect on extensions (§5.4): file transfer off means the extension is not
+    /// announced and does not run. Called whenever the panel state changes, from wherever it changed.
+    func applyFeatures() {
+        extensions.setEnabled(Ext.files, features.isOn(Feature.files))
+    }
+
+    // MARK: file transfer actions (Link tab)
+
+    func sendFiles(_ picked: [FilesPick]) {
+        guard let f = filesFeature else { return }
+        filesNote = nil
+        f.send(picked)
+    }
+
+    func acceptFiles() { filesFeature?.accept() }
+    func declineFiles() { filesFeature?.decline() }
+    func cancelFiles() { filesFeature?.cancel() }
 
     /// Debug builds (Link › Developer): one x.tether.echo round trip to the Android phone.
     func echoTest() {
@@ -400,6 +435,7 @@ final class AppModel {
         smsIndex = [:]; pendingSms = [:]; incrementalSync = false
         net = nil; netPending = nil; ussdResult = nil; ussdPending = false; finding = false; phoneToolError = nil
         features = .default
+        applyFeatures()
         lastError = nil; selftest = nil; syncing = false; openThread = nil
         extensions.linkDown(); extensionPort.isUp = false; extensionLine = nil
         rebuildIndex()
@@ -413,6 +449,7 @@ final class AppModel {
         store.wipe()
         features = .default
         saveFeatures()
+        applyFeatures()
         rebuildIndex()
         link.pair(with: code)
     }
@@ -424,6 +461,7 @@ final class AppModel {
         // A new pairing starts from the panel defaults: every feature off (§5.4).
         features = .default
         saveFeatures()
+        applyFeatures()
         rebuildIndex()
     }
 
@@ -749,7 +787,7 @@ final class AppModel {
                 // flipped while the link was down), send it so the phone adopts it instead.
                 let incoming = FeatureSettings(try Control.body(FeaturesBody.self, from: payload))
                 let merged = features.adopt(incoming)
-                if merged != features { features = merged; saveFeatures() }
+                if merged != features { features = merged; saveFeatures(); applyFeatures() }
                 else if incoming.rev < features.rev { link.send(MsgType.featuresSet, features.body) }
             case MsgType.syncIds:
                 // Whatever the phone no longer has was deleted there or on the other client.

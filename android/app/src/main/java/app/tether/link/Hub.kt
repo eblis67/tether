@@ -86,6 +86,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         share.sharing = features.isOn(Feature.INTERNET) && app.prefs.getBoolean("share_vpn", false)
         share.refresh()
         shareFailSafe(share.sharing)
+        // File transfer off: the extension is switched off in the registry — not announced, its types
+        // refused, any open transfer stopped (registry setEnabled, §5.4).
+        extensions.setEnabled(Ext.FILES, features.isOn(Feature.FILES))
         if (!features.isOn(Feature.FIND) && finder.active) finder.stop()
         if (announce) broadcast(Message(T.FEATURES_STATE, features.json()))
         bg { pushStatus() }
@@ -173,6 +176,14 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         for (e in phoneExtensions(app)) runCatching { register(e) }.onFailure { Log.e(TAG, "extension not registered", it) }
     }
     private val extLinks = ConcurrentHashMap<Connection, ExtensionLink>()
+
+    /** The transcript hash of the session behind an extension [link] (x.tether.files' key material). */
+    fun transcriptHashFor(link: ExtensionLink): ByteArray? =
+        extLinks.entries.firstOrNull { it.value === link }?.key?.transcriptHash
+
+    /** File transfer (x.tether.files): the feature around the registered extension (offers, stores, progress). */
+    val filesFeature: app.tether.ext.FilesFeature = app.tether.ext.FilesFeature(app, this,
+        extensions.extensions.filterIsInstance<app.tether.core.ext.FilesExtension>().single())
 
     /** A connection as the extensions see it. Unsolicited extension messages follow the broadcast rules (test isolation). */
     private fun ext(c: Connection): ExtensionLink = extLinks.getOrPut(c) {

@@ -61,6 +61,9 @@ class CentralSession(
     private var nextId = 1
     /** Pair mode: the HELLO proves a pairing token. */
     val pairing = token != null
+    /** The handshake transcript hash of this session (§3): extensions derive one-time keys from it
+     *  (`x.tether.files`, §7.10) without ever seeing the session's traffic keys. */
+    val transcriptHash: ByteArray? get() = hs.keys?.th
     @Volatile var isUp = false; private set
     @Volatile var upAt = 0L; private set
     @Volatile var lastRx = now(); private set

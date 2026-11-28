@@ -64,6 +64,8 @@ class BleCentral(private val ctx: Context, private val identity: Identity, priva
 
     @Volatile var state = State.UNPAIRED; private set
     @Volatile var transport = "none"; private set
+    /** The live session's transcript hash (§3), for extensions that derive one-time keys from it (§7.10). */
+    fun transcriptHash(): ByteArray? = session?.transcriptHash
     @Volatile private var session: CentralSession? = null
     @Volatile private var gatt: BluetoothGatt? = null
     /** An L2CAP channel still being opened (closed when the GATT pipe takes over after the timeout). */

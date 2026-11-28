@@ -171,6 +171,36 @@ class ExtensionRegistryTest {
         assertEquals(listOf(true, false), p.links.map { it.second })
     }
 
+    @Test fun setEnabledSwitchesAnExtensionOffAndBackOn() {
+        val p = registered()
+        reg.peerCaps(link, caps("x.org.example.probe/1"))
+        assertEquals(1, reg.version(p, link))
+        assertTrue(reg.route(link, msg(p.id, id = 7)))
+        assertEquals(1, p.got.size)
+
+        reg.setEnabled(p.id, false)
+        assertFalse(reg.isEnabled(p.id))
+        assertTrue("off: not announced", reg.caps().isEmpty())
+        assertNull("off: no version agreed", reg.version(p, link))
+        assertEquals(listOf(true, false), p.links.map { it.second })
+        assertTrue("off: the extension was stopped", p.stopped)
+        assertTrue(reg.route(link, msg(p.id, id = 8)))
+        assertEquals("off: nothing is routed to it", 1, p.got.size)
+
+        reg.setEnabled(p.id, true)
+        assertTrue(reg.isEnabled(p.id))
+        assertEquals(listOf("x.org.example.probe/1"), reg.caps())
+        assertEquals("on again: re-agreed from the peer's last caps", 1, reg.version(p, link))
+        assertEquals(listOf(true, false, true), p.links.map { it.second })
+        assertTrue(reg.route(link, msg(p.id, id = 9)))
+        assertEquals(2, p.got.size)
+
+        // Repeating the same state is a no-op (no second stop, no second onLink).
+        reg.setEnabled(p.id, true)
+        assertEquals(3, p.links.size)
+        reg.setEnabled("x.org.example.absent", false)
+    }
+
     @Test fun capsAreCappedAndMalformedOnesIgnored() {
         val many = JSONArray((1..100).map { "x.org.example.e$it/1" }).put(5).put(JSONObject())
         assertEquals(Ext.MAX_CAPS, ExtensionRegistry.parseCaps(many).size)

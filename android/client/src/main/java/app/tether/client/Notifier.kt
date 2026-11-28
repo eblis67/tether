@@ -40,6 +40,7 @@ class Notifier(private val app: ClientApp) {
         nm.createNotificationChannel(NotificationChannel(CH_MISSED, app.getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT))
         // Its own category, apart from texts: it can be silenced or given its own sound without touching them.
         nm.createNotificationChannel(NotificationChannel(CH_BATTERY, app.getString(R.string.channel_battery), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_FILES, app.getString(R.string.channel_files), NotificationManager.IMPORTANCE_HIGH))
     }
 
     // ------------------------------------------------------------------ the Android phone's battery
@@ -208,6 +209,22 @@ class Notifier(private val app: ClientApp) {
 
     fun clearAll() { shown.clear(); remoteShown.clear(); nm.cancelAll() }
 
+    /** An incoming file offer (x.tether.files): a tap opens the Link tab, where the offer waits. */
+    fun showFilesOffer(peer: String, count: Int) {
+        nm.notify(TAG_FILES, 0, Notification.Builder(app, CH_FILES)
+            .setSmallIcon(R.drawable.ic_tether)
+            .setContentTitle(app.getString(R.string.files_offer_title))
+            .setContentText(app.getString(R.string.files_offer_text, peer, count))
+            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .setContentIntent(pi(Intent(app, app.tether.client.ui.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(app.tether.client.ui.MainActivity.EXTRA_TAB, app.tether.client.ui.MainActivity.TAB_LINK), 7001))
+            .build())
+    }
+
+    fun cancelFilesOffer() = nm.cancel(TAG_FILES, 0)
+
     /** Calls on another device shown now, with the text shown (re-posted only when it changes). */
     private val remoteShown = HashMap<String, String>()
 
@@ -237,8 +254,8 @@ class Notifier(private val app: ClientApp) {
     }
 
     companion object {
-        const val CH_LINK = "link"; const val CH_CALLS = "calls"; const val CH_ONGOING = "ongoing"; const val CH_SMS = "messages"; const val CH_MISSED = "missed"; const val CH_BATTERY = "battery"
-        const val TAG_CALL = "call"; const val TAG_SMS = "sms"; const val TAG_MISSED = "missed"; const val TAG_REMOTE = "remote"; const val TAG_BATTERY = "battery"; const val GROUP_BATTERY = "battery"
+        const val CH_LINK = "link"; const val CH_CALLS = "calls"; const val CH_ONGOING = "ongoing"; const val CH_SMS = "messages"; const val CH_MISSED = "missed"; const val CH_BATTERY = "battery"; const val CH_FILES = "files"
+        const val TAG_CALL = "call"; const val TAG_SMS = "sms"; const val TAG_MISSED = "missed"; const val TAG_REMOTE = "remote"; const val TAG_BATTERY = "battery"; const val TAG_FILES = "files"; const val GROUP_BATTERY = "battery"
         private const val PREF_BATTERY = "battery_alert"; private const val PREF_BATTERY_STEP = "battery_alert_step"
         const val ACTION_TAKE = "app.tether.client.TAKE"; const val EXTRA_CID = "cid"
         const val ACTION_DECLINE = "app.tether.client.DECLINE"; const val ACTION_REPLY = "app.tether.client.REPLY"

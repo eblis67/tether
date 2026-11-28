@@ -176,6 +176,32 @@ class ExtensionRegistry(
     fun isEnabled(id: String) = exts.any { it.id == id } && id !in disabled
 
     /**
+     * Switches an extension on or off at runtime (the control panel, §5.4). Off is the failure switch-off's
+     * state — not announced in caps, its types refused, no session agrees it — plus [TetherExtension.stop],
+     * so a switched-off feature does not run at all; on reverses it (restarting the extension and
+     * re-agreeing versions from each peer's last caps, so links learn both ways through onLink at once).
+     * Switching on also retries an extension the failure switch-off had stopped.
+     */
+    @Synchronized fun setEnabled(id: String, on: Boolean) {
+        val e = exts.firstOrNull { it.id == id } ?: return
+        val changed = if (on) disabled.remove(id) else disabled.add(id)
+        if (!changed) return
+        if (!on) {
+            for ((link, p) in peers) if (p.agreed.remove(e.id) != null)
+                dispatch(Runnable { guard(e, "onLink") { e.onLink(ExtensionSession(this, e, link), false) } })
+            if (started) guard(e, "stop") { e.stop() }
+        } else {
+            if (started) startOne(e)
+            for ((link, p) in peers) {
+                val v = agree(e.versions, p.caps[e.id]) ?: continue
+                if (p.agreed.put(e.id, v) == null)
+                    dispatch(Runnable { guard(e, "onLink") { e.onLink(ExtensionSession(this, e, link), true) } })
+            }
+        }
+        onStatusChanged()
+    }
+
+    /**
      * Adds an extension. Refused (IllegalArgumentException) when its id or a type is not in the extension namespace,
      * names a core type, does not belong to its id, or is already taken: an extension can never replace a core message
      * or another extension.

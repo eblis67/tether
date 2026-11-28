@@ -18,6 +18,8 @@ public enum Ext {
     public static let errUnknown = "unknown-type", errTooLarge = "too-large", errFailed = "failed"
     /// The built-in diagnostics extension (§7.9).
     public static let echo = "x.tether.echo"
+    /// The built-in file-transfer extension (§7.10).
+    public static let files = "x.tether.files"
 }
 
 /// Any JSON value: bodies an extension reads loosely, and the `status.ext` fields.
@@ -238,6 +240,30 @@ public final class ExtensionRegistry {
     }
 
     public func isEnabled(_ id: String) -> Bool { extensions.contains { $0.id == id } && !disabled.contains(id) }
+
+    /// Switches an extension on or off at runtime (the control panel, §5.4). Off is the failure switch-off's
+    /// state — not announced in caps, its types refused, no session agrees it — plus `stop()`, so a
+    /// switched-off feature does not run at all; on reverses it (restarting the extension and re-agreeing
+    /// the version from the peer's last caps, so the link learns both ways through linkChanged at once).
+    /// Switching on also retries an extension the failure switch-off had stopped.
+    public func setEnabled(_ id: String, _ on: Bool) {
+        guard let e = extensions.first(where: { $0.id == id }) else { return }
+        let changed = on ? disabled.remove(id) != nil : disabled.insert(id).inserted
+        guard changed else { return }
+        if !on {
+            if let port, agreed.removeValue(forKey: e.id) != nil { e.linkChanged(ExtensionSession(self, e, port), up: false) }
+            if started { e.stop() }
+        } else {
+            if started { e.start(Host(self, e)) }
+            if let port {
+                let v = Self.agree(e.versions, peer[e.id])
+                let old = agreed[e.id]
+                agreed[e.id] = v
+                if (old == nil) != (v == nil) { e.linkChanged(ExtensionSession(self, e, port), up: v != nil) }
+            }
+        }
+        onCapsChanged?()
+    }
 
     /// What this side announces in `caps`: every enabled extension's majors.
     public var caps: [String] {

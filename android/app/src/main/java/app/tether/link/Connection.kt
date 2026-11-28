@@ -34,6 +34,9 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
     private var pendingStatic: ByteArray? = null
     private var pairing = false
     @Volatile var session: SecureSession? = null; private set
+    /** The handshake transcript hash of this session (§3): extensions derive one-time keys from it
+     *  (`x.tether.files`, §7.10) without ever seeing the session's traffic keys. */
+    @Volatile var transcriptHash: ByteArray? = null; private set
     /** Normal lane (sync pages, status…) and priority lane (handshake, call events, audio). */
     private val queue = LinkedBlockingDeque<Item>()
     private val prio = LinkedBlockingDeque<Item>()
@@ -173,6 +176,7 @@ class Connection(val transport: Transport, private val keys: Keys, private val l
                     Log.i(TAG, "paired with new central (${keys.centrals().size} paired)")
                 }
                 session = s
+                transcriptHash = hs.keys?.th
                 peerKey = pendingStatic
                 sendRaw(fin)
                 state = State.UP

@@ -24,7 +24,7 @@ object Feature {
     const val FIND = "find"
     /** Changing the Android phone's ringer mode from a client. */
     const val RINGER = "ringer"
-    /** Wi-Fi file transfer (Stage 3: not in this build yet). */
+    /** Wi-Fi file transfer (§7.10, Stage 3). */
     const val FILES = "files"
     /** Connection-status Live Activity on the iPhone (Stage 3: not in this build yet). */
     const val LIVE_ACTIVITY = "liveActivity"
@@ -35,7 +35,7 @@ object Feature {
     val ALL = listOf(INTERNET, USSD, FIND, RINGER, FILES, LIVE_ACTIVITY, DEMO)
 
     /** The switches whose feature exists in this build; the panels show only these. */
-    val AVAILABLE = setOf(INTERNET, USSD, FIND, RINGER)
+    val AVAILABLE = setOf(INTERNET, USSD, FIND, RINGER, FILES)
 }
 
 /**
