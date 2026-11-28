@@ -18,7 +18,25 @@ struct LinkView: View {
         NavigationStack {
             ScrollViewReader { scroller in
             List {
-                if !model.isPaired {
+                if model.isDemo {
+                    Section {
+                        HStack(spacing: 14) {
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: 34))
+                                .foregroundStyle(.orange)
+                                .frame(width: 48)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Sample phone").font(.headline)
+                                Text("A made-up phone, so you can look around.").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                        Button("Exit demo") {
+                            model.setFeature(Feature.demo, false)
+                            if !model.isPaired { Router.shared.tab = .link }
+                        }
+                    }
+                } else if !model.isPaired {
                     SetupGuideSection(
                         status: stateLine,
                         linkState: model.linkState
@@ -234,7 +252,7 @@ struct LinkView: View {
                     Button("Sync everything again") { model.requestSync(full: true) }.disabled(!model.linkState.isConnected)
                     NavigationLink("Link log") { LinkLogView() }
                     NavigationLink("Send a problem report") { ProblemReportView() }
-                    if model.isPaired {
+                    if model.isPaired && !model.isDemo {
                         Button("Pair again") { scanning = true }
                         Button("Unpair", role: .destructive) { confirmUnpair = true }
                     }
@@ -427,6 +445,7 @@ struct ControlPanelView: View {
         case Feature.ussd: return "Carrier codes"
         case Feature.find: return "Find my phone"
         case Feature.files: return "File transfer"
+        case Feature.demo: return "Demo"
         default: return "Ringer mode"
         }
     }
@@ -437,6 +456,7 @@ struct ControlPanelView: View {
         case Feature.ussd: return "number"
         case Feature.find: return "location"
         case Feature.files: return "folder"
+        case Feature.demo: return "play.circle"
         default: return "bell"
         }
     }
@@ -1308,11 +1328,13 @@ struct FilesSection: View {
                 }
                 Button("Cancel transfer", role: .destructive) { model.cancelFiles() }
             } else {
-                Button { pickingPhotos = true } label: { Label("Send a photo or video", systemImage: "photo.on.rectangle.angled") }
-                    .disabled(!canSend)
-                Button { pickingFiles = true } label: { Label("Send a file", systemImage: "doc.badge.plus") }
-                    .disabled(!canSend)
-                if !model.linkState.isConnected {
+                Button { if model.isDemo { model.demoGuard() } else { pickingPhotos = true } } label: { Label("Send a photo or video", systemImage: "photo.on.rectangle.angled") }
+                    .disabled(!model.isDemo && !canSend)
+                Button { if model.isDemo { model.demoGuard() } else { pickingFiles = true } } label: { Label("Send a file", systemImage: "doc.badge.plus") }
+                    .disabled(!model.isDemo && !canSend)
+                if model.isDemo {
+                    Text("Sending files needs a real Android phone — in the demo you can only look around.").font(.footnote).foregroundStyle(.secondary)
+                } else if !model.linkState.isConnected {
                     Text("Connect to the Android phone to send or receive files.").font(.footnote).foregroundStyle(.secondary)
                 } else if !model.filesSupported {
                     Text("The Android phone cannot transfer files (older build).").font(.footnote).foregroundStyle(.secondary)

@@ -46,6 +46,7 @@
     <string name="feature_find">پیدا کردن گوشی</string>
     <string name="feature_ringer">حالت زنگ</string>
     <string name="feature_files">انتقال فایل</string>
+    <string name="feature_demo">حالت دمو</string>
     <string name="section_share">اشتراک VPN</string>
     <string name="share_off">اشتراک VPN خاموش است. از آیفون یا گوشی دیگر (زبانه Link) روشنش کنید تا از VPN این گوشی استفاده کنند.</string>
     <string name="share_on_no_addr">اشتراک VPN روشن است. برای گرفتن کد راه‌اندازی، هات‌اسپات Wi-Fi (یا اشتراک بلوتوث / USB) را روشن کنید.</string>

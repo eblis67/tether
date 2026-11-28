@@ -46,6 +46,7 @@
     <string name="feature_find">Find my phone</string>
     <string name="feature_ringer">Ringer mode</string>
     <string name="feature_files">File transfer</string>
+    <string name="feature_demo">Demo mode</string>
     <string name="section_share">Share VPN</string>
     <string name="share_off">Share VPN is off. Turn it on from the iPhone or the other phone (Link tab) to let them use this phone\'s VPN.</string>
     <string name="share_on_no_addr">Share VPN is on. Turn on the Wi-Fi hotspot (or Bluetooth / USB tethering) to get the setup code.</string>

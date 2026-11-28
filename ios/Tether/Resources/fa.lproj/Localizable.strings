@@ -333,3 +333,13 @@
 "No local network found: put both devices on the same Wi-Fi, or connect one to the other's hotspot, then try again." = "شبکه محلی پیدا نشد: هر دو دستگاه را روی یک Wi-Fi بگذارید، یا یکی را به هات‌اسپات دیگری وصل کنید و دوباره تلاش کنید.";
 "File transfer" = "انتقال فایل";
 "%@ wants to send %lld file(s)" = "%@ می‌خواهد %lld فایل بفرستد";
+"Try the demo" = "دمو را امتحان کنید";
+"Exit demo" = "خروج از دمو";
+"Demo" = "دمو";
+"Sample phone" = "گوشی نمونه";
+"You're exploring a sample phone. Nothing here is real." = "در حال گشتن در یک گوشی نمونه هستید. هیچ‌کدام از این‌ها واقعی نیست.";
+"This is a demo with a sample phone — that only works with a real Android phone." = "این یک دمو با گوشی نمونه است — این کار فقط با یک گوشی اندروید واقعی انجام می‌شود.";
+"No Android phone yet? Explore a sample phone with made-up calls, texts and contacts first." = "هنوز گوشی اندروید ندارید؟ اول یک گوشی نمونه را با تماس‌ها، پیامک‌ها و مخاطب‌های ساختگی بگردید.";
+"Explore a sample phone with made-up data. Your real phone and its data stay untouched." = "یک گوشی نمونه را با داده‌های ساختگی بگردید. گوشی واقعی شما و داده‌هایش دست‌نخورده می‌مانند.";
+"A made-up phone, so you can look around." = "یک گوشی ساختگی، برای این‌که نگاهی بیندازید.";
+"Sending files needs a real Android phone — in the demo you can only look around." = "فرستادن فایل به یک گوشی اندروید واقعی نیاز دارد — در دمو فقط می‌توانید نگاه کنید.";

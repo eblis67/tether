@@ -81,6 +81,13 @@ final class AppModel {
     @PerceptionIgnored lazy var audio = CallAudio(model: self, link: link)
 
     private(set) var linkState: TetherLink.State = .unpaired
+    /// The user-facing demo (control-panel switch `demo`, docs/DEMO-MODE.md): a runtime session over a
+    /// stashed real snapshot. Distinct from the DEBUG launch-arg `demoMode`, which is fixed at launch.
+    private(set) var isDemo = false
+    /// Either demo is on: nothing is saved, and no action reaches a real phone.
+    var demoActive: Bool { isDemo || AppModel.demoMode }
+    /// The real synced data while the demo runs (restored verbatim by `exitDemo`).
+    @PerceptionIgnored private var stashedSnapshot: Snapshot?
     private(set) var data: Snapshot
     var status: StatusBody? { data.lastStatus }
     var lastError: String?
@@ -175,12 +182,65 @@ final class AppModel {
         #endif
     }
 
-    #if DEBUG
-    func injectDemo(sms: [Sms], contacts: [Contact], recents: [CallEntry], status: StatusBody, lists: BlockLists? = nil) {
-        data.sms = sms; data.contacts = contacts; data.recents = recents; data.lastStatus = status; data.lists = lists
+    // MARK: demo mode (docs/DEMO-MODE.md)
+
+    /// Fills the model with the sample phone. Used by `enterDemo` and by the DEBUG launch-arg demo.
+    func seedDemo(_ sample: DemoSampleData) {
+        var snap = Snapshot()
+        snap.sms = sample.sms; snap.contacts = sample.contacts; snap.recents = sample.recents
+        snap.lastStatus = sample.status; snap.lists = sample.lists; snap.contactsVersion = "demo"
+        // The Recents badge counts one missed call: "seen" sits just below the newest missed call.
+        snap.recentsSeenUpTo = (sample.recents.filter { $0.type == 3 }.map(\.id).max() ?? 1) - 1
+        data = snap
+        net = sample.net
+        filesReceivedNames = sample.receivedFileNames
         rebuildIndex()
     }
-    #endif
+
+    /// Starts the demo: the real snapshot is stashed in memory and nothing is saved while it runs
+    /// (`persist` is gated on `demoActive`), so the real data survives untouched — on disk all along,
+    /// and in memory through the stash.
+    func enterDemo() {
+        guard !isDemo, !AppModel.runningTests else { return }
+        stashedSnapshot = data
+        isDemo = true
+        clearTransients()
+        seedDemo(DemoSample.make(now: Int64(Date().timeIntervalSince1970 * 1000)))
+    }
+
+    /// Ends the demo: the stashed real snapshot comes back, the sample data is dropped, and a sync
+    /// picks up anything the real phone sent meanwhile (its messages were dropped by `received`,
+    /// and the restored snapshot still points at the pre-demo sync position).
+    func exitDemo() {
+        guard isDemo else { return }
+        isDemo = false
+        if let stashedSnapshot { data = stashedSnapshot }
+        stashedSnapshot = nil
+        clearTransients()
+        filesReceivedNames = []
+        filesFeature?.refreshReceived()
+        rebuildIndex()
+        Notifications.shared.updateBadge(unreadTotal + missedCount)
+        if linkState.isConnected { requestSync(); refreshNet() }
+    }
+
+    /// State that belongs to one phone (the real one, or the sample one) and must not leak across
+    /// entering or leaving the demo.
+    private func clearTransients() {
+        net = nil; netPending = nil
+        selftest = nil; ussdResult = nil; ussdPending = false; finding = false; phoneToolError = nil
+        lastError = nil; lastSync = nil; syncing = false
+        filesIncoming = nil; filesPhase = nil; filesNote = nil
+    }
+
+    /// In the demo, an action that needs the real Android phone explains itself instead of failing
+    /// quietly or pretending to work. True when the caller must stop.
+    @discardableResult
+    func demoGuard() -> Bool {
+        guard demoActive else { return false }
+        lastError = String(localized: "This is a demo with a sample phone — that only works with a real Android phone.")
+        return true
+    }
 
     /// Add your extension here (one line), see docs/EXTENDING.md.
     private func registerExtensions() {
@@ -201,13 +261,17 @@ final class AppModel {
 
     /// The control panel's effect on extensions (§5.4): file transfer off means the extension is not
     /// announced and does not run. Called whenever the panel state changes, from wherever it changed.
+    /// The demo switch drives the demo session the same way: on enters it, off leaves it.
     func applyFeatures() {
         extensions.setEnabled(Ext.files, features.isOn(Feature.files))
+        if features.isOn(Feature.demo) { if !isDemo { enterDemo() } }
+        else if isDemo { exitDemo() }
     }
 
     // MARK: file transfer actions (Link tab)
 
     func sendFiles(_ picked: [FilesPick]) {
+        guard !demoGuard() else { return }
         guard let f = filesFeature else { return }
         filesNote = nil
         f.send(picked)
@@ -219,6 +283,7 @@ final class AppModel {
 
     /// Debug builds (Link › Developer): one x.tether.echo round trip to the Android phone.
     func echoTest() {
+        guard !demoGuard() else { return }
         guard let s = extensions.session(for: echo) else {
             extensionLine = "The Android phone does not speak x.tether.echo (older build, or not linked)"; return
         }
@@ -311,7 +376,8 @@ final class AppModel {
             data.readUpTo[thread] = newest
             // Read here means read everywhere: the Android phone and the other device follow.
             // (Placeholder ids of messages still being sent are negative and never the newest real id.)
-            if newest > 0 {
+            // In the demo the read mark stays local: a sample thread id must never reach a real phone.
+            if newest > 0 && !isDemo {
                 if linkState.isConnected { link.send(MsgType.smsRead, SmsRead(thread: thread, upTo: newest)) }
                 else { pendingRead[thread] = newest }
             }
@@ -327,12 +393,14 @@ final class AppModel {
     func isBlocked(_ number: String) -> Bool { blockLists.isBlocked(number) }
 
     private func requireLink() -> Bool {
+        if demoGuard() { return false }
         if linkState.isConnected { return true }
         lastError = String(localized: "The Android phone is not connected.")
         return false
     }
 
     func deleteConversation(_ thread: Int64) {
+        guard !demoGuard() else { return }
         // A conversation that only exists here (texts still waiting to be sent) needs no phone.
         if thread < 0 || !data.sms.contains(where: { $0.thread == thread && $0.id > 0 }) {
             applyDeleted(ids: [], thread: thread); return
@@ -343,6 +411,7 @@ final class AppModel {
     }
 
     func deleteMessages(_ ids: [Int64]) {
+        guard !demoGuard() else { return }
         let real = ids.filter { $0 > 0 }
         if !real.isEmpty {
             guard requireLink() else { return }
@@ -423,9 +492,9 @@ final class AppModel {
         photoIndex = p
     }
 
-    private func persist() { if !AppModel.demoMode && !AppModel.runningTests { store.save(data) } }
+    private func persist() { if !demoActive && !AppModel.runningTests { store.save(data) } }
     /// Saved at once (the outbox of a text sent from a notification must survive the app being suspended).
-    func persistNow() { if !AppModel.demoMode && !AppModel.runningTests { store.saveNow(data) } }
+    func persistNow() { if !demoActive && !AppModel.runningTests { store.saveNow(data) } }
 
     /// Unit tests only: start from the given snapshot with no sync in progress.
     func resetForTests(_ snapshot: Snapshot = Snapshot()) {
@@ -435,6 +504,7 @@ final class AppModel {
         smsIndex = [:]; pendingSms = [:]; incrementalSync = false
         net = nil; netPending = nil; ussdResult = nil; ussdPending = false; finding = false; phoneToolError = nil
         features = .default
+        isDemo = false; stashedSnapshot = nil
         applyFeatures()
         lastError = nil; selftest = nil; syncing = false; openThread = nil
         extensions.linkDown(); extensionPort.isUp = false; extensionLine = nil
@@ -444,6 +514,7 @@ final class AppModel {
     // MARK: actions
 
     func pair(_ code: PairingCode) {
+        if isDemo { exitDemo() }   // a pairing change always acts on the real state, never the sample
         lastError = nil
         data = Snapshot()
         store.wipe()
@@ -455,6 +526,7 @@ final class AppModel {
     }
 
     func unpair() {
+        if isDemo { exitDemo() }
         link.unpair()
         data = Snapshot()
         store.wipe()
@@ -469,7 +541,7 @@ final class AppModel {
     @PerceptionIgnored private var incrementalSync = false
 
     func requestSync(full: Bool = false) {
-        guard linkState.isConnected else { return }
+        guard linkState.isConnected, !isDemo else { return }
         syncing = true
         incrementalSync = !full && !data.sms.isEmpty
         // From the last *completed* sync: a text that came in live during an interrupted sync must not make us
@@ -506,6 +578,7 @@ final class AppModel {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard text.utf8.count <= 12_000 else { lastError = String(localized: "Message too long"); return }
+        guard !demoGuard() else { return }
         // Local placeholder until the Android phone's provider row arrives through sms.new. Ids are negative and unique.
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         let localId = -max(now, (data.sms.map { -$0.id }.max() ?? 0) + 1)
@@ -545,14 +618,17 @@ final class AppModel {
     }
 
     func dial(_ number: String, sub: Int?) {
+        guard !demoGuard() else { return }
         calls.startOutgoing(number: number, sub: sub)
     }
 
     func addContact(name: String, phones: [Phone], emails: [String]) {
+        guard !demoGuard() else { return }
         link.send(MsgType.contactAdd, ContactAdd(name: name, phones: phones, emails: emails), expectReply: true)
     }
 
     func updateContact(id: Int64, name: String, phones: [Phone], emails: [String]) {
+        guard !demoGuard() else { return }
         // Show the edit at once; the Android phone's answer (and the re-sync it triggers) settles it.
         if let i = data.contacts.firstIndex(where: { $0.id == id }) {
             data.contacts[i].name = name; data.contacts[i].phones = phones; data.contacts[i].emails = emails
@@ -572,6 +648,7 @@ final class AppModel {
 
     /// Chooses which SIM carries mobile data on the Android phone.
     func setDataSim(_ sub: Int) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected else { return }
         netPending = "dataSub"
         net?.err = nil
@@ -586,6 +663,7 @@ final class AppModel {
 
     /// Preferred network of a SIM slot on the Android phone (5G / 4G / 3G / 2G, "auto connect" like its own menu).
     func setNetworkMode(slot: Int, _ mode: String) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected else { return }
         netPending = "rat\(slot)"
         net?.err = nil
@@ -604,6 +682,7 @@ final class AppModel {
     }
 
     func setNet(_ what: String, on: Bool) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected else { return }
         netPending = what
         net?.err = nil
@@ -620,6 +699,7 @@ final class AppModel {
     /// Replaces the Share VPN bypass list on the Android phone (hosts that skip the proxy; §5.3).
     /// The list rides on a `share` set with the switch's current state, so the switch itself does not move.
     func setShareBypass(_ hosts: [String]) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected else { return }
         netPending = "share"
         net?.err = nil
@@ -634,6 +714,7 @@ final class AppModel {
 
     /// Carrier code (balance etc.) on a SIM of the Android phone; the answer arrives as `ussd.result` (up to 30 s).
     func sendUssd(_ code: String, sub: Int?) {
+        guard !demoGuard() else { return }
         let code = code.trimmingCharacters(in: .whitespaces)
         guard linkState.isConnected, !ussdPending else { return }
         guard UssdCode.isValid(code) else {
@@ -651,12 +732,14 @@ final class AppModel {
     }
 
     func setFinding(_ on: Bool) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected else { return }
         phoneToolError = nil
         link.send(MsgType.phoneFind, PhoneFind(on: on), expectReply: true)
     }
 
     func setRinger(_ mode: String) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected else { return }
         phoneToolError = nil
         link.send(MsgType.ringerSet, RingerSet(mode: mode), expectReply: true)
@@ -664,6 +747,7 @@ final class AppModel {
 
     /// The Android phone's "mute its own microphone during bridged calls"; shown at once, confirmed by its next status.
     func setPhoneMicMute(_ on: Bool) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected, var st = data.lastStatus, st.helper.micMute != nil else { return }
         link.send(MsgType.audioSet, AudioSet(micMute: on))
         st.helper.micMute = on
@@ -673,6 +757,7 @@ final class AppModel {
     /// The Android phone's "its own microphone during bridged calls" ("auto", "mute", "open"; Android builds that report
     /// `helper.mic`); shown at once, confirmed by its next status.
     func setPhoneMic(_ mic: String) {
+        guard !demoGuard() else { return }
         guard linkState.isConnected, var st = data.lastStatus, st.helper.mic != nil else { return }
         link.send(MsgType.audioSet, AudioSet(mic: mic))
         st.helper.mic = mic
@@ -681,6 +766,7 @@ final class AppModel {
     }
 
     func runSelftest() {
+        guard !demoGuard() else { return }
         selftest = nil
         link.send(MsgType.selftest, Empty(), expectReply: true)
     }
@@ -692,6 +778,12 @@ final class AppModel {
         linkState = s
         AppEvents.shared.add("link state: \(s.reportName)")
         if case .connected(let t) = s { extensionPort.transport = t }
+        if isDemo {
+            // The demo runs on its own data: no sync, no outbox flush, no microphone prompt, and
+            // `received` drops whatever the real phone sends until the demo ends.
+            if !s.isConnected { extensionPort.isUp = false }
+            return
+        }
         if s.isConnected && !wasConnected {
             // Before the sync: it carries what the extensions speak.
             extensionPort.isUp = true
@@ -724,6 +816,9 @@ final class AppModel {
     }
 
     func received(_ h: MessageHeader, _ payload: Data) {
+        // In the demo the real phone's messages must not leak into the sample data (nor the sample
+        // into it); what arrives meanwhile is fetched again by the sync on `exitDemo`.
+        guard !isDemo else { return }
         do {
             switch h.t {
             case MsgType.status:

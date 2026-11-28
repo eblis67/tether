@@ -35,7 +35,7 @@ object Feature {
     val ALL = listOf(INTERNET, USSD, FIND, RINGER, FILES, LIVE_ACTIVITY, DEMO)
 
     /** The switches whose feature exists in this build; the panels show only these. */
-    val AVAILABLE = setOf(INTERNET, USSD, FIND, RINGER, FILES)
+    val AVAILABLE = setOf(INTERNET, USSD, FIND, RINGER, FILES, DEMO)
 }
 
 /**

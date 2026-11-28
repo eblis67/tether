@@ -170,6 +170,29 @@ public struct SimInfo: Codable, Equatable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// One call-audio method the Android phone offers (status `helper.methods`): an id and its direction.
+public struct AudioMethod: Codable, Equatable, Sendable, Hashable {
+    public var id: String
+    /// "capture" (the other side's voice) or "inject" (this client's voice into the call).
+    public var dir: String
+    public init(id: String, dir: String) { self.id = id; self.dir = dir }
+}
+
+/// The user's call-audio method picks (status `helper.pick`): "auto" or a method id, per direction.
+public struct AudioPick: Codable, Equatable, Sendable {
+    public var inject: String
+    public var capture: String
+    public init(inject: String, capture: String) { self.inject = inject; self.capture = capture }
+}
+
+/// The user's answers after a self-test during a call (`audio.set`): could the other side hear the
+/// client (`you`), and could the client hear the other side (`them`).
+public struct AudioFeedback: Codable, Equatable, Sendable {
+    public var you: Bool
+    public var them: Bool
+    public init(you: Bool, them: Bool) { self.you = you; self.them = them }
+}
+
 public struct HelperInfo: Codable, Equatable, Sendable {
     public var state: String
     /// Inject method of the current or last call ("intercept", "telephony_tx", …).
@@ -199,12 +222,20 @@ public struct HelperInfo: Codable, Equatable, Sendable {
     /// True while the helper runs only thanks to Wireless debugging: it stops when the Android phone leaves Wi-Fi
     /// (USB debugging is off there; builds after 1.2.5). Nil from older builds.
     public var needsWifi: Bool?
+    /// The call-audio methods this phone offers (nil from builds before them: no method picker).
+    public var methods: [AudioMethod]?
+    /// The user's method picks: "auto" or a method id, per direction. Nil from builds before them.
+    public var pick: AudioPick?
+    /// The speaker/microphone fallback is on: calls are controlled here but stay on the Android phone itself.
+    public var fallback: Bool?
     public init(state: String, method: String? = nil, capture: String? = nil, up: Bool = false, down: Bool = false,
                 silent: String? = nil, micMute: Bool? = nil, uplink: String? = nil, mic: String? = nil, micPath: String? = nil,
-                audio: String? = nil, why: String? = nil, needsWifi: Bool? = nil) {
+                audio: String? = nil, why: String? = nil, needsWifi: Bool? = nil,
+                methods: [AudioMethod]? = nil, pick: AudioPick? = nil, fallback: Bool? = nil) {
         self.state = state; self.method = method; self.capture = capture; self.up = up; self.down = down; self.silent = silent
         self.micMute = micMute; self.uplink = uplink; self.mic = mic; self.micPath = micPath; self.audio = audio
         self.why = why; self.needsWifi = needsWifi
+        self.methods = methods; self.pick = pick; self.fallback = fallback
     }
 
     /// The Android phone cannot bridge call audio at all (Android 8 to 10).
