@@ -1,5 +1,7 @@
 package app.tether.client.ui
 
+import app.tether.client.ext.FilesFeature
+import app.tether.client.ext.digestPicked
 import app.tether.client.model.BatteryAlert
 import app.tether.client.report.ClientReport
 import app.tether.client.report.ReportUi
@@ -1079,14 +1081,14 @@ class MainActivity : Activity() {
         }
         f.note?.let { n ->
             files.addView(label(when (n) {
-                app.tether.client.ext.FilesFeature.Note.SENT -> getString(R.string.files_note_sent)
-                app.tether.client.ext.FilesFeature.Note.RECEIVED -> getString(R.string.files_note_received)
-                app.tether.client.ext.FilesFeature.Note.DECLINED -> getString(R.string.files_note_declined)
-                app.tether.client.ext.FilesFeature.Note.CANCELLED -> getString(R.string.files_note_cancelled)
-                app.tether.client.ext.FilesFeature.Note.NO_NETWORK -> getString(R.string.files_no_network)
-                app.tether.client.ext.FilesFeature.Note.ERROR -> getString(R.string.files_note_error) +
+                FilesFeature.Note.SENT -> getString(R.string.files_note_sent)
+                FilesFeature.Note.RECEIVED -> getString(R.string.files_note_received)
+                FilesFeature.Note.DECLINED -> getString(R.string.files_note_declined)
+                FilesFeature.Note.CANCELLED -> getString(R.string.files_note_cancelled)
+                FilesFeature.Note.NO_NETWORK -> getString(R.string.files_no_network)
+                FilesFeature.Note.ERROR -> getString(R.string.files_note_error) +
                     (f.noteDetail?.let { " ($it)" } ?: "")
-            }, if (n == app.tether.client.ext.FilesFeature.Note.ERROR) R.color.warn else R.color.muted, 13f))
+            }, if (n == FilesFeature.Note.ERROR) R.color.warn else R.color.muted, 13f))
         }
         val received = f.receivedFiles()
         if (received.isNotEmpty() && f.pending == null) {
@@ -1113,7 +1115,7 @@ class MainActivity : Activity() {
         for (uri in uris) runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         android.widget.Toast.makeText(this, R.string.files_preparing, android.widget.Toast.LENGTH_SHORT).show()
         Thread {
-            val picked = app.tether.client.ext.digestPicked(contentResolver, uris)
+            val picked = digestPicked(contentResolver, uris)
             app.main.post {
                 if (picked.isEmpty() || !app.filesFeature.sendPicked(picked))
                     android.widget.Toast.makeText(this, R.string.files_note_error, android.widget.Toast.LENGTH_SHORT).show()

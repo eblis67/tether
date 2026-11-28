@@ -1,6 +1,8 @@
 package app.tether.link
 
 import app.tether.core.LinkPolicy
+import app.tether.core.ext.FilesExtension
+import app.tether.ext.FilesFeature
 import android.os.SystemClock
 import android.util.Log
 import app.tether.TetherApp
@@ -182,8 +184,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         extLinks.entries.firstOrNull { it.value === link }?.key?.transcriptHash
 
     /** File transfer (x.tether.files): the feature around the registered extension (offers, stores, progress). */
-    val filesFeature: app.tether.ext.FilesFeature = app.tether.ext.FilesFeature(app, this,
-        extensions.extensions.filterIsInstance<app.tether.core.ext.FilesExtension>().single())
+    val filesFeature: FilesFeature = FilesFeature(app, this,
+        extensions.extensions.filterIsInstance<FilesExtension>().single())
 
     /** A connection as the extensions see it. Unsolicited extension messages follow the broadcast rules (test isolation). */
     private fun ext(c: Connection): ExtensionLink = extLinks.getOrPut(c) {

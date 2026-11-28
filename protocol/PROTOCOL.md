@@ -559,4 +559,3 @@ link. A frame that does not open, a counter gap or an unknown frame byte closes 
 channel reports `protocol`). An idle connection (no frame for 30 s) is closed (`timeout`). Cancelling or losing
 the link mid-transfer closes the TCP side too; partial files stay on the receiver for a later resume, under the
 names the offer gave them.
-

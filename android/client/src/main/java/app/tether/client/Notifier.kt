@@ -217,9 +217,9 @@ class Notifier(private val app: ClientApp) {
             .setContentText(app.getString(R.string.files_offer_text, peer, count))
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setAutoCancel(true)
-            .setContentIntent(pi(Intent(app, app.tether.client.ui.MainActivity::class.java)
+            .setContentIntent(pi(Intent(app, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra(app.tether.client.ui.MainActivity.EXTRA_TAB, app.tether.client.ui.MainActivity.TAB_LINK), 7001))
+                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_LINK), 7001))
             .build())
     }
 
