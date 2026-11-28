@@ -1,6 +1,7 @@
 package app.tether.ui
 
 import android.app.Activity
+import app.tether.core.Feature
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.Intent
@@ -157,12 +158,12 @@ class MainActivity : Activity() {
         // client; a switch flipped anywhere applies on every phone.
         val panel = card(getString(R.string.section_panel))
         panel.addView(label(getString(R.string.panel_note), R.color.muted, 13f))
-        for (id in app.tether.core.Feature.ALL.filter { it in app.tether.core.Feature.AVAILABLE }) {
+        for (id in Feature.ALL.filter { it in Feature.AVAILABLE }) {
             panel.addView(android.widget.Switch(this).apply {
                 text = getString(when (id) {
-                    app.tether.core.Feature.INTERNET -> R.string.feature_internet
-                    app.tether.core.Feature.USSD -> R.string.feature_ussd
-                    app.tether.core.Feature.FIND -> R.string.feature_find
+                    Feature.INTERNET -> R.string.feature_internet
+                    Feature.USSD -> R.string.feature_ussd
+                    Feature.FIND -> R.string.feature_find
                     else -> R.string.feature_ringer
                 })
                 textSize = 16f; setTextColor(color(R.color.text))
