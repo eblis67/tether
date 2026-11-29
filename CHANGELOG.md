@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+## 1.3.0 — 2026-11-29
+
+### Control panel
+
+- New control panel in all three apps (the Android phone, a second Android phone, the iPhone): every extra
+  feature has its own on/off switch, and **every switch is off until you turn it on**. A feature that is off
+  is not shown in the app and does not run on the Android phone; turn it on and it behaves exactly as before.
+  The switches are kept in step between the phones: flip one on either phone and it applies on both.
+- Internet sharing, carrier codes (USSD), find my phone and ringer mode are switches now; the features below
+  arrived behind their own switches in this release.
+
+### New features, each behind its own switch
+
+- **File transfer over Wi-Fi** (`files`): send files and photos between the phones over the local network.
+- **Demo mode** (`demo`, iPhone): look around the app with sample data. Your real messages and calls are set
+  aside untouched while the demo runs and come back when you leave it.
+- **Live Activity** (`liveActivity`, iPhone): the link and call state on the lock screen and in the
+  Dynamic Island.
+- **Call audio choices** (`callAudio`): pick the call-audio method for each direction, speaker/microphone
+  fallback, a per-model memory of the methods that worked, and the two "could they hear you?" questions after
+  a self-test. The call-audio engine itself is unchanged.
+- **Internet sharing polish** (behind the `internet` switch): a Telegram proxy deep link and setup QR, a PAC
+  bypass-list editor, and Share VPN turns itself off after 10 minutes with no phone linked.
+
+### Fixes
+
+- Hanging up on the iPhone now always ends the call on the Android phone: call ids are stable, the Android
+  phone answers every end/reject with the current call list, and the iPhone keeps asking until the call is
+  really gone (a call left live after hanging up was the worst bug of the earlier builds).
+- A text that arrives while no phone is linked is held, not lost: it is handed over on the next link as a new
+  message, so the iPhone posts its notification instead of the text waiting silently for an unlock.
+- Read marks work in both directions, with a "Mark all as read" button on the iPhone; a mark that cannot be
+  written yet is retried instead of dropped, and the unread count heals itself.
+- Message sync resumes where it stopped when the link drops, instead of starting over.
+- Setup wizard: per-brand steps (including Realme/ColorOS) for the permissions and battery settings that keep
+  the app alive in the background.
+- Call fixes: the call timer follows the Android phone's clock, the other phone is woken before a call or a
+  text is written down, and call audio belongs to the call it was claimed for.
+
+### Size
+
+- The Android release build is shrunk again: about 6.4 MB (1.2.6 was 15 MB), arm64 phones only.
+
 ## 1.2.6 — 2026-11-28
 
 ### Call audio and the link (#13, #14, #25, #26, #29)
