@@ -112,14 +112,11 @@ class SmsRepo(private val ctx: Context) {
         // a problem report then shows exactly which surface this phone honoured.
         val tv = android.content.ContentValues().apply { put("read", 1) }
         val forms = listOf(
-            Uri.parse("content://mms-sms/conversations/$thread") to (null as Array<String>?),
-            Uri.parse("content://mms-sms/conversations") to arrayOf(thread.toString()),
-            Uri.parse("content://sms/conversations/$thread") to (null as Array<String>?),
+            Uri.parse("content://mms-sms/conversations/$thread"),
+            Uri.parse("content://sms/conversations/$thread"),
         )
-        for ((u, selArgs) in forms) {
-            val r = runCatching {
-                ctx.contentResolver.update(u, tv, if (selArgs == null) null else "_id = ?", selArgs)
-            }
+        for (u in forms) {
+            val r = runCatching { ctx.contentResolver.update(u, tv, null, null) }
             Log.i(TAG, "thread read $u -> ${r.getOrElse { "refused: ${it.message}" }}")
         }
         rows

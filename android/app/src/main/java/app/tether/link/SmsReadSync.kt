@@ -17,8 +17,10 @@ internal class SmsReadSync(
 
     fun mark(thread: Long, upTo: Long): Int {
         pending.merge(thread, upTo) { a, b -> maxOf(a, b) }
-        val unread = unreadCount(thread, upTo)
-        val marked = if (unread == 0) 0 else markRead(thread, upTo)
+        // Always write, even when the message rows already count as read: the write also
+        // marks the conversation row itself, which is where some Messages apps keep the
+        // unread badge — gating on the message count left those rows untouched forever.
+        val marked = markRead(thread, upTo)
         val left = unreadCount(thread, upTo)
         if (left == 0) pending.remove(thread, upTo) else scheduleRetry()
         return marked
