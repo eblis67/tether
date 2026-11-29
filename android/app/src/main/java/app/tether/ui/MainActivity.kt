@@ -33,6 +33,7 @@ import app.tether.TetherApp
 import app.tether.adb.Adb
 import app.tether.adb.ConnectOrder
 import app.tether.core.PairingCode
+import app.tether.helper.AudioMethods
 import app.tether.helper.CallAudio
 import app.tether.helper.LocalMutes
 import app.tether.helper.MicPath
@@ -177,6 +178,7 @@ class MainActivity : Activity() {
                     Feature.FILES -> R.string.feature_files
                     Feature.DEMO -> R.string.feature_demo
                     Feature.LIVE_ACTIVITY -> R.string.feature_live
+                    Feature.CALL_AUDIO -> R.string.feature_audio
                     else -> R.string.feature_ringer
                 })
                 textSize = 16f; setTextColor(color(R.color.text))
@@ -309,6 +311,42 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> app.prefs.edit().putBoolean(Hub.PREF_CALL_SCREEN, on).apply() }
         })
         audio.addView(label(getString(R.string.call_screen_bridged_note), R.color.muted, 13f))
+        // Call-audio methods (docs/CALL-AUDIO.md): the user's pick per direction and the speaker/microphone
+        // fallback — the same choices the iPhone's Link tab offers (audio.set), remembered per phone model.
+        // Part of the callAudio panel feature: not shown at all while it is off.
+        if (app.hub.features.isOn(Feature.CALL_AUDIO) && app.hub.helper.audioLevel() != "unavailable") {
+            val ms = app.hub.audio.methodState()
+            val fallback = app.hub.audio.fallbackOn()
+            val sdk = android.os.Build.VERSION.SDK_INT
+            fun methodRow(group: RadioGroup, text: String, checked: Boolean, onClick: () -> Unit) {
+                group.addView(RadioButton(this).apply {
+                    id = View.generateViewId(); this.text = text; textSize = 15f; setTextColor(color(R.color.text))
+                    isChecked = checked
+                    setOnClickListener { Thread { onClick(); app.hub.pushStatus() }.start() }
+                })
+            }
+            audio.addView(label(getString(R.string.method_title), R.color.text, 16f))
+            audio.addView(label(getString(R.string.method_inject_title), R.color.muted, 13f))
+            val injGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL; setPadding(0, dp(2), 0, dp(2)) }
+            methodRow(injGroup, getString(R.string.method_choice_auto), !fallback && ms.manualInject == null) {
+                app.hub.audio.setFallback(false); app.hub.audio.setManual(AudioMethods.Dir.INJECT, null)
+            }
+            for (m in AudioMethods.injectLadder(sdk)) methodRow(injGroup, m.id, !fallback && ms.manualInject == m.id) {
+                app.hub.audio.setFallback(false); app.hub.audio.setManual(AudioMethods.Dir.INJECT, m.id)
+            }
+            methodRow(injGroup, getString(R.string.method_choice_phone), fallback) { app.hub.audio.setFallback(true) }
+            audio.addView(injGroup)
+            audio.addView(label(getString(R.string.method_capture_title), R.color.muted, 13f))
+            val capGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL; setPadding(0, dp(2), 0, dp(2)) }
+            methodRow(capGroup, getString(R.string.method_choice_auto), ms.manualCapture == null) {
+                app.hub.audio.setManual(AudioMethods.Dir.CAPTURE, null)
+            }
+            for (m in AudioMethods.captureLadder(sdk)) methodRow(capGroup, m.id, ms.manualCapture == m.id) {
+                app.hub.audio.setManual(AudioMethods.Dir.CAPTURE, m.id)
+            }
+            audio.addView(capGroup)
+            audio.addView(label(getString(if (fallback) R.string.method_fallback_note else R.string.method_auto_note), R.color.muted, 13f))
+        }
         app.hub.lastSelftest?.let { st ->
             val methods = st.optJSONArray("methods")
             val txt = (0 until (methods?.length() ?: 0)).joinToString("\n") {

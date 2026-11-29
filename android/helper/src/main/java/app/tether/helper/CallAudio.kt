@@ -67,16 +67,12 @@ object CallAudio {
      */
     const val MIN_SDK_AUDIO = 30
     const val FULL_SDK_AUDIO = 33
-    val captureMethods: List<String> get() = when {
-        Build.VERSION.SDK_INT >= FULL_SDK_AUDIO -> listOf("intercept", "voice_downlink", "telephony_rx", "voice_call")
-        Build.VERSION.SDK_INT >= MIN_SDK_AUDIO -> listOf("voice_downlink", "voice_call", "telephony_rx")
-        else -> emptyList()
-    }
-    val injectMethods: List<String> get() = when {
-        Build.VERSION.SDK_INT >= FULL_SDK_AUDIO -> UplinkRoutes.injectOrder(listOf("intercept", "telephony_tx", "policy_mix"), interceptInjectDead)
-        Build.VERSION.SDK_INT >= MIN_SDK_AUDIO -> listOf("telephony_tx")
-        else -> emptyList()
-    }
+    /** The ladders live in the registry ([AudioMethods]): one source of truth for what this Android offers.
+     *  The inject ladder keeps this build's vendor rule on top: a dead interception uplink (Qualcomm without
+     *  the proxy playback path) is removed before anything runs ([UplinkRoutes.injectOrder]). */
+    val captureMethods: List<String> get() = AudioMethods.captureLadder(Build.VERSION.SDK_INT).map { it.id }
+    val injectMethods: List<String> get() =
+        UplinkRoutes.injectOrder(AudioMethods.injectLadder(Build.VERSION.SDK_INT).map { it.id }, interceptInjectDead)
 
     /**
      * The interception API's uplink track goes nowhere on this phone (Qualcomm, no `afe-proxy-playback` mixer path:

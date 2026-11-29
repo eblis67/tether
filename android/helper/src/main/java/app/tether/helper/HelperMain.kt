@@ -332,8 +332,17 @@ object HelperMain {
             this.rate = rate
             val errors = JSONArray()
             if (android.os.Build.VERSION.SDK_INT < CallAudio.MIN_SDK_AUDIO) errors.put("call audio is not available: it needs Android 11 or later")
-            val capOrder = cfg.optString("capture", "auto").let { if (it == "auto") CallAudio.captureMethods else listOf(it) }
-            val injOrder = UplinkRoutes.fixedOrAuto(cfg.optString("inject", "auto"), CallAudio.injectMethods)
+            // "auto" runs the ladder minus the methods the user voted down (captureSkip / injectSkip: they open
+            // but did not reach the far end); a skip list that would empty the ladder is ignored. A fixed
+            // capture runs alone; a fixed inject goes first with the ladder behind it (issue #14).
+            fun order(which: String, ladder: List<String>, fixedFirst: Boolean): List<String> {
+                val forced = cfg.optString(which, "auto")
+                if (forced != "auto") return if (fixedFirst) UplinkRoutes.fixedOrAuto(forced, ladder) else listOf(forced)
+                val skip = cfg.optJSONArray("${which}Skip")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+                return ladder.filter { it !in skip }.ifEmpty { ladder }
+            }
+            val capOrder = order("capture", CallAudio.captureMethods, fixedFirst = false)
+            val injOrder = order("inject", CallAudio.injectMethods, fixedFirst = true)
             val injectMs = cfg.optInt("injectMs", 40)
             this.injectMs = injectMs
             injectTried.clear(); injectOrder = emptyList(); injectWhy = ""; injectSwitched = null; startErrors = JSONArray()

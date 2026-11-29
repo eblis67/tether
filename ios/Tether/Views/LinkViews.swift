@@ -447,6 +447,7 @@ struct ControlPanelView: View {
         case Feature.files: return "File transfer"
         case Feature.demo: return "Demo"
         case Feature.liveActivity: return "Live Activity"
+        case Feature.callAudio: return "Call-audio methods"
         default: return "Ringer mode"
         }
     }
@@ -459,6 +460,7 @@ struct ControlPanelView: View {
         case Feature.files: return "folder"
         case Feature.demo: return "play.circle"
         case Feature.liveActivity: return "waveform"
+        case Feature.callAudio: return "waveform.path.ecg"
         default: return "bell"
         }
     }

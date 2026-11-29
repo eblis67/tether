@@ -160,6 +160,7 @@
     <string name="feature_files">File transfer</string>
     <string name="feature_demo">Demo mode</string>
     <string name="feature_live">Live Activity</string>
+    <string name="feature_audio">Call-audio methods</string>
     <string name="tab_badge">%1$s, %2$d new</string>
     <string name="tab_contacts">Contacts</string>
     <string name="tab_keypad">Keypad</string>

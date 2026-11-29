@@ -34,8 +34,10 @@ import app.tether.data.UssdCode
 import app.tether.telecom.FindPhone
 import app.tether.telecom.RingerControl
 import app.tether.telecom.CallRegistry
+import app.tether.helper.AudioMethods
 import app.tether.helper.CallAudio
 import app.tether.helper.LocalMutes
+import app.tether.helper.MethodChoice
 import app.tether.helper.MicPath
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,6 +56,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         const val PREF_MIC_MUTE = "phone_mic_mute"
         /** "This phone's microphone during bridged calls": MicPath.Setting auto (default) | mute | open (issue #2). */
         const val PREF_MIC = "phone_mic"
+        /** The speaker/microphone fallback (docs/CALL-AUDIO.md): calls are controlled from the client, never bridged. */
+        const val PREF_AUDIO_FALLBACK = "audio_fallback"
         const val PREF_CALL_SCREEN = "call_screen_bridged"
         /** Debug flag (adb): validate send/dial/add without touching the radio or the provider. */
         @Volatile var dryRun = false
@@ -91,6 +95,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         // File transfer off: the extension is switched off in the registry — not announced, its types
         // refused, any open transfer stopped (registry setEnabled, §5.4).
         extensions.setEnabled(Ext.FILES, features.isOn(Feature.FILES))
+        // The call-audio catalogue layer gates the speaker/mic fallback: a flip either way reconciles
+        // a running call (handed to this phone, or bridged again).
+        audioCtl.execute { audio.reconcile() }
         if (!features.isOn(Feature.FIND) && finder.active) finder.stop()
         if (announce) broadcast(Message(T.FEATURES_STATE, features.json()))
         bg { pushStatus() }
@@ -539,10 +546,20 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             }
             T.SELFTEST -> slowBg { c.send(Message(T.SELFTEST_RESULT, selftest(), re = m.id)) }
             // {mic} (auto | mute | open) or, from older clients, {micMute}: "the Android phone's microphone during bridged
-            // calls"; answered with a status.
+            // calls"; {inject} / {capture} ("auto" or a method id), {fallback} and {feedback}: the call-audio
+            // catalogue layer (docs/CALL-AUDIO.md), applied only while its control-panel feature is on.
+            // All answered with a status.
             T.AUDIO_SET -> bg {
-                if ((m.b.has("mic") || m.b.has("micMute")) && !dry(c))
-                    audio.setMic(MicPath.Setting.of(m.b.optString("mic").takeIf { m.b.has("mic") }, m.b.optBoolean("micMute")))
+                if (!dry(c)) {
+                    if (m.b.has("mic") || m.b.has("micMute"))
+                        audio.setMic(MicPath.Setting.of(m.b.optString("mic").takeIf { m.b.has("mic") }, m.b.optBoolean("micMute")))
+                    if (features.isOn(Feature.CALL_AUDIO)) {
+                        if (m.b.has("inject")) audio.setManual(AudioMethods.Dir.INJECT, m.b.optString("inject"))
+                        if (m.b.has("capture")) audio.setManual(AudioMethods.Dir.CAPTURE, m.b.optString("capture"))
+                        if (m.b.has("fallback")) audio.setFallback(m.b.optBoolean("fallback"))
+                        m.b.optJSONObject("feedback")?.let { audio.recordFeedback(it.optBoolean("you"), it.optBoolean("them")) }
+                    }
+                }
                 Log.i(TAG, "audio.set ${m.b} (dry=${dry(c)})")
                 lastStatusSent.remove(c)   // the asking client always gets the status, also when nothing changed
                 pushStatus()
@@ -953,7 +970,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     fun callJson(info: CallInfo, c: Connection): JSONObject {
         val o = info.json()
         val t = audio.ownerOf(info)
-        if (AudioOwner.elsewhere(info.state, t, c, helper.audioBlocked()))
+        if (AudioOwner.elsewhere(info.state, t, c, helper.audioBlocked() || audio.fallbackOn()))
             o.put("elsewhere", true).put("where", AudioOwner.where(t?.takeIf { it !== c }?.name, app.keys.deviceName()))
         return o
     }
@@ -1007,6 +1024,19 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                     val chosen = r.optString("chosen").takeIf { it.isNotEmpty() }
                     // The redirect modes' answers (MicPath), remembered for this phone model like the in-call check's.
                     if (!audio.onlyTestLine()) MicPath.memoryOf(r.optJSONObject("redirect")).forEach { (mode, v) -> audio.rememberRedirect(mode, v, "self-test") }
+                    // The method rows too (docs/CALL-AUDIO.md): per-method verdicts, the winning inject, and the
+                    // first capture that heard the call — never on the test line, whose results say nothing.
+                    // Only while the catalogue layer's panel feature is on; off, nothing is remembered.
+                    if (!audio.onlyTestLine() && features.isOn(Feature.CALL_AUDIO)) {
+                        val injOk = HashMap<String, Boolean>(); val capOk = HashMap<String, Boolean>()
+                        var chosenCapture: String? = null
+                        r.optJSONArray("methods")?.let { a -> for (i in 0 until a.length()) { val row = a.getJSONObject(i); val n = row.optString("name")
+                            when {
+                                n.startsWith("inject:") && !n.contains(",") -> injOk[n.removePrefix("inject:")] = row.optBoolean("ok")
+                                n.startsWith("capture:") -> { capOk[n.removePrefix("capture:")] = row.optBoolean("ok"); if (chosenCapture == null && row.optBoolean("ok")) chosenCapture = n.removePrefix("capture:") }
+                            } } }
+                        audio.learnSelftest(injOk, capOk, chosen, chosenCapture)
+                    }
                     chosen?.let { app.prefs.edit().putString("inject", it).apply() }
                     val rows = JSONArray().put(path)
                     r.optJSONArray("methods")?.let { a -> for (i in 0 until a.length()) rows.put(a.get(i)) }
@@ -1073,6 +1103,10 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         /** When this call's start INFO came (elapsed ms; 0: not yet), the method choice the start used, restarts so far. */
         @Volatile private var infoAt = 0L
         private var startChoice = "auto"
+        /** The capture choice and the skip lists of this call's start (docs/CALL-AUDIO.md), reused by a restart. */
+        private var startCaptureChoice = "auto"
+        private var startCaptureSkip: List<String> = emptyList()
+        private var startInjectSkip: List<String> = emptyList()
         private var restarts = 0
         /** What the helper was last told: the bridged call is active (the uplink flows only then). */
         @Volatile private var sentActive = false
@@ -1189,6 +1223,69 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             })
         }
 
+        // ---------------------------------------------------------- call-audio methods (docs/CALL-AUDIO.md)
+
+        private val methodsKey get() = "audio_methods:" + android.os.Build.MODEL
+
+        /**
+         * What this phone model remembers of its call-audio methods ([MethodChoice]). The old `inject`
+         * preference (the self-test's choice, kept device-wide before this record existed) is adopted as the
+         * chosen inject the first time the record is read without one.
+         */
+        fun methodState(): MethodChoice.State {
+            val s = MethodChoice.parse(app.prefs.getString(methodsKey, null)?.let { runCatching { JSONObject(it) }.getOrNull() })
+            val legacy = app.prefs.getString("inject", null)?.takeIf { it != "auto" }
+            return if (s.chosenInject == null && legacy != null) s.copy(chosenInject = legacy) else s
+        }
+
+        private fun saveMethodState(s: MethodChoice.State) =
+            app.prefs.edit().putString(methodsKey, MethodChoice.toJson(s).toString()).apply()
+
+        /** The self-test's method results, remembered for this phone model. */
+        fun learnSelftest(injectOk: Map<String, Boolean>, captureOk: Map<String, Boolean>, chosenInject: String?, chosenCapture: String?) {
+            saveMethodState(MethodChoice.recordSelftest(methodState(), injectOk, captureOk, chosenInject, chosenCapture))
+            LinkLog.add("call audio: self-test remembered for this phone: inject ${chosenInject ?: "—"}, capture ${chosenCapture ?: "—"}")
+        }
+
+        /** The user's method pick for one direction ("auto" or an unknown id clears it); a running call restarts on it. */
+        fun setManual(dir: AudioMethods.Dir, id: String?) {
+            val s = MethodChoice.withManual(methodState(), android.os.Build.VERSION.SDK_INT, dir, id)
+            saveMethodState(s)
+            LinkLog.add("call audio: ${dir.wire} method " + (s.manual(dir)?.let { "set to $it by the user" } ?: "back to automatic"))
+            if (running) audioCtl.execute { lock.lock(); try { if (running) startHelperNow() } finally { lock.unlock() } }
+            refresh()
+        }
+
+        /**
+         * The user's answers after a test during a call ("could they hear you?"), attributed to the methods the
+         * helper last reported for a call — the client only says yes or no, it does not name methods.
+         */
+        fun recordFeedback(heardYou: Boolean, heardThem: Boolean) {
+            val info = helper.lastInfo
+            val inject = info?.optString("inject")?.takeIf { it.isNotEmpty() && it != "null" }
+            val capture = info?.optString("capture")?.takeIf { it.isNotEmpty() && it != "null" }
+            if (inject == null && capture == null) { Log.i(TAG, "audio feedback without a bridged call: ignored"); return }
+            saveMethodState(MethodChoice.recordFeedback(methodState(), inject, capture, heardYou, heardThem))
+            LinkLog.add("call audio feedback: the other side " + (if (heardYou) "could hear the client" else "could NOT hear the client (inject ${inject ?: "none"})") +
+                ", the client " + (if (heardThem) "could hear the other side" else "could NOT hear the other side (capture ${capture ?: "none"})") + ": remembered for this phone")
+            refresh()
+        }
+
+        /** The speaker/microphone fallback: calls are controlled from the client but stay on this phone itself.
+         *  Only while the catalogue layer's panel feature is on — off, call audio is exactly the base build's,
+         *  whatever an earlier session left in the preference. */
+        fun fallbackOn(): Boolean = features.isOn(Feature.CALL_AUDIO) && app.prefs.getBoolean(PREF_AUDIO_FALLBACK, false)
+
+        fun setFallback(on: Boolean) {
+            if (fallbackOn() == on) return
+            app.prefs.edit().putBoolean(PREF_AUDIO_FALLBACK, on).apply()
+            LinkLog.add("call audio: the speaker/microphone fallback is " +
+                (if (on) "on: calls stay on this phone (its speaker and microphone)" else "off: calls are bridged again"))
+            // A running call is handed back to the phone (or bridged again) by the next reconcile.
+            audioCtl.execute { reconcile() }
+            refresh()
+        }
+
         /**
          * Changed on this phone or from a client. A new choice forgets what the mute's check found; what the redirect modes
          * did is kept when only switching between settings (each retry of a mode that breaks the downlink cost a few
@@ -1218,6 +1315,18 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             val live = if (running) helper.lastUplink?.optString("state")?.takeIf { it.isNotEmpty() } else null
             (live ?: if (mic == MicPath.Setting.MUTE) memory()?.wire else redirectMemory().values.firstOrNull { it == MicPath.Verdict.OK }?.wire)?.let { put("uplink", it) }
             if (running) helper.lastMic?.optString("path")?.takeIf { it.isNotEmpty() }?.let { put("micPath", it) }
+            // The call-audio methods this phone offers, the user's picks, and the speaker/microphone fallback
+            // (docs/CALL-AUDIO.md) — only while the catalogue layer's panel feature is on; off, the status is
+            // exactly the base build's.
+            if (features.isOn(Feature.CALL_AUDIO)) {
+                val ms = methodState()
+                put("methods", JSONArray().apply {
+                    for (m in AudioMethods.available(android.os.Build.VERSION.SDK_INT))
+                        put(JSONObject().put("id", m.id).put("dir", m.dir.wire))
+                })
+                put("pick", JSONObject().put("inject", ms.manualInject ?: "auto").put("capture", ms.manualCapture ?: "auto"))
+                if (fallbackOn()) put("fallback", true)
+            }
         }
 
         /** The self-test's first row: how this call's audio ran before the test paused it. */
@@ -1292,21 +1401,29 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             audioCtl.execute { reconcile() }
         }
 
-        private fun startHelper(rate: Int, inject: String) {
+        private fun startHelper(rate: Int, capture: String, inject: String, captureSkip: List<String>, injectSkip: List<String>) {
             val mem = memory()
             telecomWanted = false
             lastUplinkSeen = null
             lastMicSeen = null
             infoAt = 0
             startChoice = inject
+            startCaptureChoice = capture
+            startCaptureSkip = captureSkip
+            startInjectSkip = injectSkip
             sentActive = CallRegistry.hasActiveCall()
             // The test line is VoIP with no far end: its results say nothing about real calls, so they are not remembered.
             val test = onlyTestLine()
-            helper.start(rate, "auto", inject, app.prefs.getInt("inject_ms", 40), test, mic = mic.wire,
+            helper.start(rate, capture, inject, app.prefs.getInt("inject_ms", 40), test, mic = mic.wire,
                 micMute = LocalMutes.wantMicMute(micSetting, mem), micCheck = LocalMutes.wantCheck(mem),
                 redirect = if (test) JSONObject() else MicPath.memoryJson(redirectMemory()),
-                muteMemory = if (test) null else mem?.wire, active = sentActive)
+                muteMemory = if (test) null else mem?.wire, active = sentActive,
+                captureSkip = captureSkip, injectSkip = injectSkip)
         }
+
+        /** Once more with the choices this call's start used (a method pick changed mid-call, the one restart). */
+        private fun startHelperNow() =
+            startHelper(codec?.rate ?: 16000, startCaptureChoice, startChoice, startCaptureSkip, startInjectSkip)
 
         /** Tells the helper when the bridged call becomes active (dialing → connected, hold → unhold) or stops being so. */
         private fun updateActive() {
@@ -1390,7 +1507,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             val o = owner
             val changed = o !== announcedOwner
             announcedOwner = o
-            val want = o != null && o.isUp && CallRegistry.wantsAudio() && !paused && !helper.audioBlocked()
+            val want = o != null && o.isUp && CallRegistry.wantsAudio() && !paused && !helper.audioBlocked() && !fallbackOn()
             // The client's link dropped mid-call: wait a little for it to come back (AudioOwner.HOLD_MS) instead of
             // giving the call to the phone's earpiece for the few seconds a relink takes (issue #13).
             val t = target
@@ -1461,7 +1578,17 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 }
             }
             quietLocalEarpiece(true) // before the helper drops it to 0, so the saved level is the user's
-            startHelper(k.rate, app.prefs.getString("inject", "auto") ?: "auto")
+            if (features.isOn(Feature.CALL_AUDIO)) {
+                // The methods this phone remembers (docs/CALL-AUDIO.md): the user's pick, else the self-test's
+                // choice, else the ladder with the user-voted-down methods skipped.
+                val ms = methodState()
+                val sdk = android.os.Build.VERSION.SDK_INT
+                startHelper(k.rate, MethodChoice.pick(sdk, ms, AudioMethods.Dir.CAPTURE), MethodChoice.pick(sdk, ms, AudioMethods.Dir.INJECT),
+                    MethodChoice.skip(sdk, ms, AudioMethods.Dir.CAPTURE), MethodChoice.skip(sdk, ms, AudioMethods.Dir.INJECT))
+            } else {
+                // The base build's start: capture auto, the inject the self-test chose (device-wide pref).
+                startHelper(k.rate, "auto", app.prefs.getString("inject", "auto") ?: "auto", emptyList(), emptyList())
+            }
             c.sendUrgent(startMessage(k))
             muteLocalMic(true)
             LinkService.running?.peripheral?.tune(c.transport.address, high = true)
@@ -1501,7 +1628,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             if (!AudioRestart.wanted(android.os.Build.VERSION.SDK_INT, info, startChoice, restarts, since, CallRegistry.hasActiveCall())) return
             restarts++
             LinkLog.add("call audio: the phone refused the interception API in the call (capture ${info.optString("capture")}, inject ${info.optString("inject")}): restarting the call's audio once")
-            startHelper(codec?.rate ?: 16000, startChoice)
+            startHelperNow()
         }
 
         fun stop(sendStop: Boolean = true) { lock.lock(); try { stopLocked(sendStop) } finally { lock.unlock() } }

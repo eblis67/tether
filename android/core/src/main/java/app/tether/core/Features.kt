@@ -30,12 +30,15 @@ object Feature {
     const val LIVE_ACTIVITY = "liveActivity"
     /** User-facing demo mode (Stage 3: not in this build yet). */
     const val DEMO = "demo"
+    /** The call-audio catalogue layer: named methods, per-model memory, picks, the speaker/mic
+     *  fallback and test feedback (docs/CALL-AUDIO.md). Off, call audio is exactly the base engine. */
+    const val CALL_AUDIO = "callAudio"
 
     /** Every switch the panel knows, in panel order. */
-    val ALL = listOf(INTERNET, USSD, FIND, RINGER, FILES, LIVE_ACTIVITY, DEMO)
+    val ALL = listOf(INTERNET, USSD, FIND, RINGER, FILES, LIVE_ACTIVITY, DEMO, CALL_AUDIO)
 
     /** The switches whose feature exists in this build; the panels show only these. */
-    val AVAILABLE = setOf(INTERNET, USSD, FIND, RINGER, FILES, DEMO, LIVE_ACTIVITY)
+    val AVAILABLE = setOf(INTERNET, USSD, FIND, RINGER, FILES, DEMO, LIVE_ACTIVITY, CALL_AUDIO)
 }
 
 /**

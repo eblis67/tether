@@ -48,6 +48,7 @@
     <string name="feature_files">File transfer</string>
     <string name="feature_demo">Demo mode</string>
     <string name="feature_live">Live Activity</string>
+    <string name="feature_audio">Call-audio methods</string>
     <string name="section_share">Share VPN</string>
     <string name="share_off">Share VPN is off. Turn it on from the iPhone or the other phone (Link tab) to let them use this phone\'s VPN.</string>
     <string name="share_on_no_addr">Share VPN is on. Turn on the Wi-Fi hotspot (or Bluetooth / USB tethering) to get the setup code.</string>
@@ -158,6 +159,13 @@
     <string name="mic_now_off">Now: out of the call (%1$s)</string>
     <string name="mic_now_muted">Now: muted</string>
     <string name="mic_now_open">Now: on</string>
+    <string name="method_title">Call-audio methods</string>
+    <string name="method_inject_title">Your voice to the other side</string>
+    <string name="method_capture_title">The other side\'s voice</string>
+    <string name="method_choice_auto">Automatic</string>
+    <string name="method_choice_phone">On this phone itself (speaker &amp; microphone)</string>
+    <string name="method_fallback_note">Calls are answered, placed and ended from the other phone, but you hear and speak on this phone. Use this when no method works.</string>
+    <string name="method_auto_note">Automatic learns from the self-test and from the answers after a test call, and remembers what works on this phone model.</string>
     <string name="uplink_fixed_redirect">was silenced by the redirect mode; it is no longer used on this phone</string>
     <string name="uplink_title">Your voice in the call</string>
     <string name="uplink_ok">reaches the other side</string>

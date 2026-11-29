@@ -16,11 +16,13 @@ public enum Feature {
     public static let files = "files"
     public static let liveActivity = "liveActivity"
     public static let demo = "demo"
+    /// The call-audio catalogue layer: named methods, picks, the speaker/mic fallback, test feedback.
+    public static let callAudio = "callAudio"
 
     /// Every switch the panel knows, in panel order.
-    public static let all = [internet, ussd, find, ringer, files, liveActivity, demo]
+    public static let all = [internet, ussd, find, ringer, files, liveActivity, demo, callAudio]
     /// The switches whose feature exists in this build; the panels show only these.
-    public static let available: Set<String> = [internet, ussd, find, ringer, files, demo, liveActivity]
+    public static let available: Set<String> = [internet, ussd, find, ringer, files, demo, liveActivity, callAudio]
 }
 
 /// One side's copy of the panel state: a value per feature id (absent = off) plus a revision that grows

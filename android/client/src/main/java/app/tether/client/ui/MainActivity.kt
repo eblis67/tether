@@ -884,6 +884,7 @@ class MainActivity : Activity() {
                         Feature.FILES -> R.string.feature_files
                         Feature.DEMO -> R.string.feature_demo
                         Feature.LIVE_ACTIVITY -> R.string.feature_live
+                        Feature.CALL_AUDIO -> R.string.feature_audio
                         else -> R.string.feature_ringer
                     })
                     textSize = 16f; setTextColor(col(R.color.text)); isChecked = s.features.isOn(id)

@@ -48,6 +48,7 @@
     <string name="feature_files">انتقال فایل</string>
     <string name="feature_demo">حالت دمو</string>
     <string name="feature_live">فعالیت زنده</string>
+    <string name="feature_audio">روش‌های صدای تماس</string>
     <string name="section_share">اشتراک VPN</string>
     <string name="share_off">اشتراک VPN خاموش است. از آیفون یا گوشی دیگر (زبانه Link) روشنش کنید تا از VPN این گوشی استفاده کنند.</string>
     <string name="share_on_no_addr">اشتراک VPN روشن است. برای گرفتن کد راه‌اندازی، هات‌اسپات Wi-Fi (یا اشتراک بلوتوث / USB) را روشن کنید.</string>
@@ -158,6 +159,13 @@
     <string name="mic_now_off">اکنون: بیرون از تماس (%1$s)</string>
     <string name="mic_now_muted">اکنون: بی‌صدا</string>
     <string name="mic_now_open">اکنون: روشن</string>
+    <string name="method_title">روش‌های صدای تماس</string>
+    <string name="method_inject_title">صدای شما برای طرف مقابل</string>
+    <string name="method_capture_title">صدای طرف مقابل</string>
+    <string name="method_choice_auto">خودکار</string>
+    <string name="method_choice_phone">روی خودِ این گوشی (بلندگو و میکروفون)</string>
+    <string name="method_fallback_note">تماس‌ها از گوشی دیگر پاسخ داده، گرفته و تمام می‌شوند، اما شما روی همین گوشی می‌شنوید و حرف می‌زنید. وقتی هیچ روشی کار نکرد، از این استفاده کنید.</string>
+    <string name="method_auto_note">حالت خودکار از آزمون صدا و از پاسخ‌های بعد از تماس آزمایشی یاد می‌گیرد و آنچه روی این مدل گوشی کار می‌کند را به خاطر می‌سپارد.</string>
     <string name="uplink_fixed_redirect">در حالت هدایت تماس قطع شده بود؛ این حالت دیگر روی این گوشی به کار نمی‌رود</string>
     <string name="uplink_title">صدای شما در تماس</string>
     <string name="uplink_ok">به طرف مقابل می‌رسد</string>
