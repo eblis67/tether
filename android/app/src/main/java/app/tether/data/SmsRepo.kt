@@ -96,18 +96,31 @@ class SmsRepo(private val ctx: Context) {
      * the conversation on this phone. Android only lets the default SMS app write here; Tether is allowed
      * because the WRITE_SMS app-op is granted through adb (see Adb.allowSmsWrite). Returns rows changed, or
      * -1 when the write was refused.
+     *
+     * The selection also catches rows already read=1 but still seen=0, and the conversation row itself is
+     * marked read too: some Messages apps (Google Messages on this phone, observed 2026-11-29) keep showing
+     * a conversation as unread until `seen` and the thread's own read flag are set, even when every message
+     * row already says read — a messages-only update left their unread badges untouched.
      */
     fun markRead(thread: Long, upTo: Long): Int = try {
         val v = android.content.ContentValues().apply { put("read", 1); put("seen", 1) }
-        ctx.contentResolver.update(uri, v, "thread_id = ? AND _id <= ? AND read = 0 AND type = 1",
+        var rows = ctx.contentResolver.update(uri, v,
+            "thread_id = ? AND _id <= ? AND type = 1 AND (read = 0 OR seen = 0)",
             arrayOf(thread.toString(), upTo.toString()))
+        // The conversation row carries its own read flag, which conversation lists consult.
+        runCatching {
+            ctx.contentResolver.update(Uri.parse("content://mms-sms/conversations/$thread"),
+                android.content.ContentValues().apply { put("read", 1) }, null, null)
+        }
+        rows
     } catch (t: Throwable) {
         Log.w("Tether", "mark read refused: ${t.message}")
         -1
     }
 
     fun unreadCount(thread: Long, upTo: Long = Long.MAX_VALUE): Int = try {
-        ctx.contentResolver.query(uri, arrayOf("_id"), "thread_id = ? AND _id <= ? AND read = 0 AND type = 1",
+        ctx.contentResolver.query(uri, arrayOf("_id"),
+            "thread_id = ? AND _id <= ? AND type = 1 AND (read = 0 OR seen = 0)",
             arrayOf(thread.toString(), upTo.toString()), null)
             ?.use { it.count } ?: 0
     } catch (t: Throwable) { -1 }
