@@ -79,6 +79,9 @@ final class AppModel {
     var filesSupported: Bool { filesExt.flatMap { extensions.session(for: $0) } != nil }
     @PerceptionIgnored lazy var calls = CallController(model: self)
     @PerceptionIgnored lazy var audio = CallAudio(model: self, link: link)
+    /// The Live Activity on the Lock Screen / Dynamic Island (docs/LIVE-ACTIVITY.md): fed by
+    /// `refreshLiveActivity` whenever one of its inputs (link, status, call, demo, pairing, panel) changes.
+    @PerceptionIgnored let liveActivity = LiveActivityController()
 
     private(set) var linkState: TetherLink.State = .unpaired
     /// The user-facing demo (control-panel switch `demo`, docs/DEMO-MODE.md): a runtime session over a
@@ -206,6 +209,7 @@ final class AppModel {
         isDemo = true
         clearTransients()
         seedDemo(DemoSample.make(now: Int64(Date().timeIntervalSince1970 * 1000)))
+        refreshLiveActivity()   // the demo never shows on the Lock Screen: this ends a running activity
     }
 
     /// Ends the demo: the stashed real snapshot comes back, the sample data is dropped, and a sync
@@ -222,6 +226,7 @@ final class AppModel {
         rebuildIndex()
         Notifications.shared.updateBadge(unreadTotal + missedCount)
         if linkState.isConnected { requestSync(); refreshNet() }
+        refreshLiveActivity()   // the real phone's activity comes back if it is still linked
     }
 
     /// State that belongs to one phone (the real one, or the sample one) and must not leak across
@@ -266,6 +271,7 @@ final class AppModel {
         extensions.setEnabled(Ext.files, features.isOn(Feature.files))
         if features.isOn(Feature.demo) { if !isDemo { enterDemo() } }
         else if isDemo { exitDemo() }
+        refreshLiveActivity()
     }
 
     // MARK: file transfer actions (Link tab)
@@ -515,6 +521,7 @@ final class AppModel {
 
     func pair(_ code: PairingCode) {
         if isDemo { exitDemo() }   // a pairing change always acts on the real state, never the sample
+        liveActivity.endNow()      // the Lock Screen showed the previous phone, if any
         lastError = nil
         data = Snapshot()
         store.wipe()
@@ -527,6 +534,7 @@ final class AppModel {
 
     func unpair() {
         if isDemo { exitDemo() }
+        liveActivity.endNow()
         link.unpair()
         data = Snapshot()
         store.wipe()
@@ -808,7 +816,12 @@ final class AppModel {
             pendingSms = [:]
             syncing = false
         }
+        refreshLiveActivity()
     }
+
+    /// One of the Live Activity's inputs changed (docs/LIVE-ACTIVITY.md): let its controller
+    /// re-decide. Cheap when nothing changed — the policy compares states.
+    func refreshLiveActivity() { liveActivity.refresh(from: self) }
 
     func linkFailed(_ reason: String) {
         AppEvents.shared.add("link failed: \(reason)")
@@ -825,6 +838,7 @@ final class AppModel {
                 // Kept in memory; saved with the next real change (a full snapshot write per status was wasted).
                 data.lastStatus = try Control.body(StatusBody.self, from: payload)
                 extensions.peerCaps(data.lastStatus?.caps)   // absent (older Android builds): no extensions
+                refreshLiveActivity()
             case MsgType.smsBatch:
                 let b = try Control.body(SmsBatch.self, from: payload)
                 let recent = Int64(Date().addingTimeInterval(-6 * 3600).timeIntervalSince1970 * 1000)
@@ -1009,6 +1023,7 @@ final class AppModel {
         #endif
         // An answered or outgoing call brings the call screen up when the app is in front.
         if !c.isEnded && c.state != "ringing" && callScreen != nil && !showCallScreen && !callScreenDismissed { showCallScreen = true }
+        refreshLiveActivity()   // the activity features the current call
     }
 
     /// The user minimised the call screen for this call (a banner lets them return).

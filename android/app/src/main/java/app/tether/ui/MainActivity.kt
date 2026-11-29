@@ -176,6 +176,7 @@ class MainActivity : Activity() {
                     Feature.FIND -> R.string.feature_find
                     Feature.FILES -> R.string.feature_files
                     Feature.DEMO -> R.string.feature_demo
+                    Feature.LIVE_ACTIVITY -> R.string.feature_live
                     else -> R.string.feature_ringer
                 })
                 textSize = 16f; setTextColor(color(R.color.text))

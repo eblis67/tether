@@ -446,6 +446,7 @@ struct ControlPanelView: View {
         case Feature.find: return "Find my phone"
         case Feature.files: return "File transfer"
         case Feature.demo: return "Demo"
+        case Feature.liveActivity: return "Live Activity"
         default: return "Ringer mode"
         }
     }
@@ -457,6 +458,7 @@ struct ControlPanelView: View {
         case Feature.find: return "location"
         case Feature.files: return "folder"
         case Feature.demo: return "play.circle"
+        case Feature.liveActivity: return "waveform"
         default: return "bell"
         }
     }

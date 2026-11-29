@@ -158,6 +158,7 @@
     <string name="feature_ringer">حالت زنگ</string>
     <string name="feature_files">انتقال فایل</string>
     <string name="feature_demo">حالت دمو</string>
+    <string name="feature_live">فعالیت زنده</string>
     <string name="tab_badge">%1$s، %2$d مورد جدید</string>
     <string name="tab_contacts">مخاطبین</string>
     <string name="tab_keypad">صفحه‌کلید</string>

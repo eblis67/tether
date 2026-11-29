@@ -343,3 +343,6 @@
 "Explore a sample phone with made-up data. Your real phone and its data stay untouched." = "یک گوشی نمونه را با داده‌های ساختگی بگردید. گوشی واقعی شما و داده‌هایش دست‌نخورده می‌مانند.";
 "A made-up phone, so you can look around." = "یک گوشی ساختگی، برای این‌که نگاهی بیندازید.";
 "Sending files needs a real Android phone — in the demo you can only look around." = "فرستادن فایل به یک گوشی اندروید واقعی نیاز دارد — در دمو فقط می‌توانید نگاه کنید.";
+"Live Activity" = "فعالیت زنده";
+"Lock Screen" = "صفحه قفل";
+"Shows the Android phone's signal and battery on the Lock Screen and in the Dynamic Island while you are linked, and the call you are on. Needs iOS 16.1 or later." = "آنتن و باتری گوشی اندروید را وقتی وصل هستید روی صفحه قفل و داینامیک آیلند نشان می‌دهد، و همین‌طور تماسی که در آن هستید. به iOS ۱۶٫۱ یا جدیدتر نیاز دارد.";

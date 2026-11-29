@@ -44,6 +44,8 @@
 	<string>Tether connects to your Android phone over Bluetooth to bring its calls and messages to this iPhone.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera scans the pairing code shown on your Android phone.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Files you send move directly between this iPhone and your Android phone over your Wi-Fi.</string>
 	<key>NSMicrophoneUsageDescription</key>
