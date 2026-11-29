@@ -3,6 +3,7 @@ package app.tether.client.model
 import app.tether.core.CallEntry
 import app.tether.core.Contact
 import app.tether.core.Ext
+import app.tether.core.Feature
 import app.tether.core.FeatureSettings
 import app.tether.core.Phone
 import app.tether.core.Sms
