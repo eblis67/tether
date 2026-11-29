@@ -138,6 +138,11 @@
     <string name="save">ذخیره</string>
     <string name="search">جستجو</string>
     <string name="selftest">آزمایش صدا</string>
+    <string name="yes">بله</string>
+    <string name="no">خیر</string>
+    <string name="feedback_hear_you">طرف مقابل صدای شما را شنید؟</string>
+    <string name="feedback_hear_them">شما صدای طرف مقابل را شنیدید؟</string>
+    <string name="feedback_thanks">ممنون — گوشی دیگر این را برای تماس‌های بعدی‌اش به خاطر می‌سپارد.</string>
     <string name="send">ارسال</string>
     <string name="send_again">ارسال دوباره</string>
     <string name="sending">در حال ارسال…</string>

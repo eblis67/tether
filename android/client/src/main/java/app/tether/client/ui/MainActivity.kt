@@ -985,6 +985,20 @@ class MainActivity : Activity() {
             val m = t.optJSONArray("methods")
             me.addView(label((0 until (m?.length() ?: 0)).joinToString("\n") { i -> m!!.getJSONObject(i).let { "${if (it.optBoolean("ok")) "✓" else "✗"} ${it.optString("name")} ${it.optString("note")}" } }, R.color.muted, 12f))
         }
+        // The callAudio panel feature's feedback questions (docs/CALL-AUDIO.md); shown only after a
+        // self-test that ran during a call, and only while the feature is on.
+        if (s.feedbackPending) {
+            me.addView(label(getString(R.string.feedback_hear_you), R.color.muted, 13f))
+            me.addView(row(
+                button((if (s.feedbackYou == true) "✓ " else "") + getString(R.string.yes), if (s.feedbackYou == true) Look.TONAL else Look.TEXT) { s.answerFeedback(true) },
+                button((if (s.feedbackYou == false) "✓ " else "") + getString(R.string.no), if (s.feedbackYou == false) Look.TONAL else Look.TEXT) { s.answerFeedback(false) },
+            ))
+            me.addView(label(getString(R.string.feedback_hear_them), R.color.muted, 13f))
+            me.addView(row(
+                button((if (s.feedbackThem == true) "✓ " else "") + getString(R.string.yes), if (s.feedbackThem == true) Look.TONAL else Look.TEXT) { s.answerFeedbackThem(true) },
+                button((if (s.feedbackThem == false) "✓ " else "") + getString(R.string.no), if (s.feedbackThem == false) Look.TONAL else Look.TEXT) { s.answerFeedbackThem(false) },
+            ))
+        } else if (s.feedbackThanks) me.addView(label(getString(R.string.feedback_thanks), R.color.muted, 12f))
         box.addView(me)
         val sv = ScrollView(this).apply { addView(box) }
         content.addView(sv)

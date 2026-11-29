@@ -139,6 +139,11 @@
     <string name="save">Save</string>
     <string name="search">Search</string>
     <string name="selftest">Audio self-test</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="feedback_hear_you">Could the other side hear you?</string>
+    <string name="feedback_hear_them">Could you hear the other side?</string>
+    <string name="feedback_thanks">Thanks — the other phone remembers that for its next calls.</string>
     <string name="send">Send</string>
     <string name="send_again">Send again</string>
     <string name="sending">Sending…</string>

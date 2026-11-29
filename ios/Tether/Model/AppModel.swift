@@ -107,6 +107,12 @@ final class AppModel {
     }
     var lastSync: Date?
     var selftest: SelftestResult?
+    /// A self-test ran during a call: the user is asked whether the other side heard them (and the other
+    /// way round); the answers go to the Android phone, which remembers them per method (docs/CALL-AUDIO.md).
+    var audioFeedbackPending = false
+    var audioFeedbackYou: Bool?
+    var audioFeedbackThem: Bool?
+    var audioFeedbackThanks = false
     /// Conversations read while the link was down: thread → newest id read, sent on reconnect.
     @PerceptionIgnored private var pendingRead: [Int64: Int64] = [:]
     /// Control panel state (protocol §5.4): this iPhone's copy; the Android phone is the source of truth.
@@ -234,6 +240,7 @@ final class AppModel {
     private func clearTransients() {
         net = nil; netPending = nil
         selftest = nil; ussdResult = nil; ussdPending = false; finding = false; phoneToolError = nil
+        audioFeedbackPending = false; audioFeedbackYou = nil; audioFeedbackThem = nil; audioFeedbackThanks = false
         lastError = nil; lastSync = nil; syncing = false
         filesIncoming = nil; filesPhase = nil; filesNote = nil
     }
@@ -513,6 +520,7 @@ final class AppModel {
         isDemo = false; stashedSnapshot = nil
         applyFeatures()
         lastError = nil; selftest = nil; syncing = false; openThread = nil
+        audioFeedbackPending = false; audioFeedbackYou = nil; audioFeedbackThem = nil; audioFeedbackThanks = false
         extensions.linkDown(); extensionPort.isUp = false; extensionLine = nil
         rebuildIndex()
     }
@@ -773,6 +781,44 @@ final class AppModel {
         data.lastStatus = st
     }
 
+    /// The user's call-audio method pick for one direction ("auto" or a method id; Android builds that report
+    /// `helper.methods`); shown at once, confirmed by its next status. Part of the callAudio panel feature.
+    func setAudioMethod(dir: String, _ id: String) {
+        guard !demoGuard() else { return }
+        guard features.isOn(Feature.callAudio) else { return }
+        guard linkState.isConnected, var st = data.lastStatus, st.helper.methods != nil else { return }
+        let pick = st.helper.pick ?? AudioPick(inject: "auto", capture: "auto")
+        if dir == "inject" {
+            link.send(MsgType.audioSet, AudioSet(inject: id))
+            st.helper.pick = AudioPick(inject: id, capture: pick.capture)
+        } else {
+            link.send(MsgType.audioSet, AudioSet(capture: id))
+            st.helper.pick = AudioPick(inject: pick.inject, capture: id)
+        }
+        data.lastStatus = st
+    }
+
+    /// The speaker/microphone fallback: calls are controlled here but stay on the Android phone itself.
+    func setAudioFallback(_ on: Bool) {
+        guard !demoGuard() else { return }
+        guard features.isOn(Feature.callAudio) else { return }
+        guard linkState.isConnected, var st = data.lastStatus, st.helper.methods != nil else { return }
+        link.send(MsgType.audioSet, AudioSet(fallback: on))
+        st.helper.fallback = on
+        data.lastStatus = st
+    }
+
+    /// One of the two feedback answers; when both are in, they are sent together.
+    func answerAudioFeedback(you: Bool) { audioFeedbackYou = you; sendAudioFeedbackIfComplete() }
+    func answerAudioFeedback(them: Bool) { audioFeedbackThem = them; sendAudioFeedbackIfComplete() }
+
+    private func sendAudioFeedbackIfComplete() {
+        guard let you = audioFeedbackYou, let them = audioFeedbackThem else { return }
+        link.send(MsgType.audioSet, AudioSet(feedback: AudioFeedback(you: you, them: them)))
+        audioFeedbackPending = false; audioFeedbackYou = nil; audioFeedbackThem = nil
+        audioFeedbackThanks = true
+    }
+
     func runSelftest() {
         guard !demoGuard() else { return }
         selftest = nil
@@ -999,6 +1045,11 @@ final class AppModel {
                 if let e = r.err { phoneToolError = e }
             case MsgType.selftestResult:
                 selftest = try Control.body(SelftestResult.self, from: payload)
+                // A test during a live call is one the user can judge: ask whether the other side heard them
+                // (the callAudio panel feature's feedback loop; never asked while it is off).
+                if features.isOn(Feature.callAudio), selftest?.testedLiveCall == true {
+                    audioFeedbackPending = true; audioFeedbackYou = nil; audioFeedbackThem = nil; audioFeedbackThanks = false
+                }
             default:
                 // Extension types (x.…) and errors answering an extension's request; everything else stays ignored.
                 _ = extensions.route(h, payload)

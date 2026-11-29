@@ -213,6 +213,59 @@ struct LinkView: View {
                                 }
                             }
                         }
+                        // Call-audio methods + fallback + feedback (docs/CALL-AUDIO.md): the callAudio panel
+                        // feature; nothing of it shows while the feature is off.
+                        if model.features.isOn(Feature.callAudio) {
+                            if model.audioFeedbackPending {
+                                LabeledContent("Could the other side hear you?") {
+                                    HStack(spacing: 16) {
+                                        Button { model.answerAudioFeedback(you: true) } label: {
+                                            HStack(spacing: 4) { Text("Yes"); if model.audioFeedbackYou == true { Image(systemName: "checkmark") } }
+                                        }
+                                        Button { model.answerAudioFeedback(you: false) } label: {
+                                            HStack(spacing: 4) { Text("No"); if model.audioFeedbackYou == false { Image(systemName: "checkmark") } }
+                                        }
+                                    }
+                                }
+                                LabeledContent("Could you hear the other side?") {
+                                    HStack(spacing: 16) {
+                                        Button { model.answerAudioFeedback(them: true) } label: {
+                                            HStack(spacing: 4) { Text("Yes"); if model.audioFeedbackThem == true { Image(systemName: "checkmark") } }
+                                        }
+                                        Button { model.answerAudioFeedback(them: false) } label: {
+                                            HStack(spacing: 4) { Text("No"); if model.audioFeedbackThem == false { Image(systemName: "checkmark") } }
+                                        }
+                                    }
+                                }
+                            } else if model.audioFeedbackThanks {
+                                Text("Thanks — the Android phone remembers that for its next calls.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            if s.helper.methods != nil {
+                                Picker("Call audio on", selection: Binding(get: { s.helper.fallback == true }, set: { model.setAudioFallback($0) })) {
+                                    Text("This iPhone").tag(false)
+                                    Text("The Android phone itself").tag(true)
+                                }
+                                .disabled(!model.linkState.isConnected)
+                                if s.helper.fallback == true {
+                                    Text("You answer, place and end calls here, but you hear and speak on the Android phone itself. Use this when no call-audio method works.")
+                                        .font(.footnote).foregroundStyle(.orange)
+                                } else {
+                                    Picker("Your voice method", selection: Binding(get: { AudioMethodOptions.selection(s.helper, dir: "inject") }, set: { model.setAudioMethod(dir: "inject", $0) })) {
+                                        ForEach(AudioMethodOptions.options(s.helper, dir: "inject"), id: \.self) { id in
+                                            Text(id == "auto" ? String(localized: "Automatic") : id).tag(id)
+                                        }
+                                    }
+                                    .disabled(!model.linkState.isConnected)
+                                    Picker("Their voice method", selection: Binding(get: { AudioMethodOptions.selection(s.helper, dir: "capture") }, set: { model.setAudioMethod(dir: "capture", $0) })) {
+                                        ForEach(AudioMethodOptions.options(s.helper, dir: "capture"), id: \.self) { id in
+                                            Text(id == "auto" ? String(localized: "Automatic") : id).tag(id)
+                                        }
+                                    }
+                                    .disabled(!model.linkState.isConnected)
+                                }
+                            }
+                        }
                     } header: {
                         Text("Call audio")
                     } footer: {

@@ -505,11 +505,22 @@ public struct RingerResult: Codable, Equatable, Sendable {
 }
 /// Changes the Android phone's microphone setting (answered with a `status`): `mic` "auto" | "mute" | "open" for
 /// Android builds that report `helper.mic`, else the older switch `micMute`.
+/// Android builds that report `helper.mic`, else the older switch `micMute`. Builds that report `helper.methods`
+/// also take a method pick (`inject` / `capture`: "auto" or a method id), the speaker/microphone fallback
+/// (`fallback`), and the user's answers after a self-test during a call (`feedback`).
 public struct AudioSet: Codable, Equatable, Sendable {
     public var micMute: Bool?
     public var mic: String?
+    public var inject: String?
+    public var capture: String?
+    public var fallback: Bool?
+    public var feedback: AudioFeedback?
     public init(micMute: Bool) { self.micMute = micMute }
     public init(mic: String) { self.mic = mic }
+    public init(inject: String) { self.inject = inject }
+    public init(capture: String) { self.capture = capture }
+    public init(fallback: Bool) { self.fallback = fallback }
+    public init(feedback: AudioFeedback) { self.feedback = feedback }
 }
 public struct SelftestMethod: Codable, Equatable, Sendable, Hashable {
     public var name: String; public var ok: Bool; public var note: String?
@@ -518,6 +529,9 @@ public struct SelftestMethod: Codable, Equatable, Sendable, Hashable {
 public struct SelftestResult: Codable, Equatable, Sendable {
     public var methods: [SelftestMethod]; public var chosen: String?
     public init(methods: [SelftestMethod], chosen: String? = nil) { self.methods = methods; self.chosen = chosen }
+    /// The test ran during a live call (an inject row exists; without a call the only row says so):
+    /// the user can judge that call, so the app asks the audio feedback questions.
+    public var testedLiveCall: Bool { methods.contains { $0.name.hasPrefix("inject:") } }
 }
 /// Delete messages by id, or a whole conversation (`thread`). The Android phone deletes them and sends
 /// `sms.deleted` to every client, so a deletion on the iPhone also disappears from the Mac.

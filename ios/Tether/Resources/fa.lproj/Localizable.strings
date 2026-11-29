@@ -56,6 +56,18 @@
 "Recents" = "اخیر";
 "Reply" = "پاسخ";
 "Run call-audio self-test" = "آزمون صدای تماس";
+
+/* Call audio: methods, fallback and test feedback */
+"Automatic" = "خودکار";
+"Call audio on" = "صدای تماس روی";
+"This iPhone" = "همین آیفون";
+"The Android phone itself" = "خود گوشی اندروید";
+"Your voice method" = "روش صدای شما";
+"Their voice method" = "روش صدای طرف مقابل";
+"You answer, place and end calls here, but you hear and speak on the Android phone itself. Use this when no call-audio method works." = "تماس‌ها را از اینجا پاسخ می‌دهید، می‌گیرید و قطع می‌کنید، اما صدا را روی خود گوشی اندروید می‌شنوید و همان‌جا صحبت می‌کنید. وقتی هیچ روش صدای تماسی کار نمی‌کند از این استفاده کنید.";
+"Could the other side hear you?" = "طرف مقابل صدای شما را شنید؟";
+"Could you hear the other side?" = "شما صدای طرف مقابل را شنیدید؟";
+"Thanks — the Android phone remembers that for its next calls." = "ممنون — گوشی اندروید این را برای تماس‌های بعدی‌اش به خاطر می‌سپارد.";
 "Running" = "در حال اجرا";
 "Save" = "ذخیره";
 "Scan the code shown in Tether on the Android phone." = "کدی را که تتر روی گوشی اندروید نشان می‌دهد اسکن کنید.";
