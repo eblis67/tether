@@ -108,9 +108,19 @@ class SmsRepo(private val ctx: Context) {
             "thread_id = ? AND _id <= ? AND type = 1 AND (read = 0 OR seen = 0)",
             arrayOf(thread.toString(), upTo.toString()))
         // The conversation row carries its own read flag, which conversation lists consult.
-        runCatching {
-            ctx.contentResolver.update(Uri.parse("content://mms-sms/conversations/$thread"),
-                android.content.ContentValues().apply { put("read", 1) }, null, null)
+        // Stacks differ in which URI form accepts the write, so try each and log the outcome —
+        // a problem report then shows exactly which surface this phone honoured.
+        val tv = android.content.ContentValues().apply { put("read", 1) }
+        val forms = listOf(
+            Uri.parse("content://mms-sms/conversations/$thread") to (null as Array<String>?),
+            Uri.parse("content://mms-sms/conversations") to arrayOf(thread.toString()),
+            Uri.parse("content://sms/conversations/$thread") to (null as Array<String>?),
+        )
+        for ((u, selArgs) in forms) {
+            val r = runCatching {
+                ctx.contentResolver.update(u, tv, if (selArgs == null) null else "_id = ?", selArgs)
+            }
+            Log.i(TAG, "thread read $u -> ${r.getOrElse { "refused: ${it.message}" }}")
         }
         rows
     } catch (t: Throwable) {
